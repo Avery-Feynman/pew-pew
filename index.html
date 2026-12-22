@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PEW PEW — Indaun: Baba Yaga ng Maynila</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Fullscreen 60fps Action Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Bullet-Time & Hit Vignette Overlay -->
+    <div id="fx-overlay"></div>
+
+    <!-- ==================== IN-GAME MOBILE-FIRST HUD ==================== -->
+    <div id="hud" class="hidden">
+      <!-- Top Bar: Compact Portrait + Vitals + Score + Controls -->
+      <div class="hud-top-bar">
+        <div class="hud-vitals-card">
+          <div class="portrait-frame" id="hud-portrait-frame">
+            <img id="hud-portrait-img" src="assets/indaun-approved.jpg" alt="Indaun" />
+            <div class="portrait-badge" id="portrait-badge">OK</div>
+          </div>
+          <div class="vitals-stack">
+            <div class="hero-name-row">
+              <span class="hero-tag">INDAUN</span>
+              <span class="stage-pill" id="hud-stage-pill">S1 · BINONDO</span>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-label"><span>HP</span><span id="hp-text">100</span></div>
+              <div class="bar-track"><div class="bar-fill hp-fill" id="hp-fill"></div></div>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-label"><span>POKUS</span><span id="focus-text">100%</span></div>
+              <div class="bar-track"><div class="bar-fill focus-fill" id="focus-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center-cluster">
+          <div class="score-pill">
+            <div class="score-mini">
+              <span class="micro-label">SCORE</span>
+              <span class="score-val" id="score-val">000000</span>
+            </div>
+            <div class="divider-v"></div>
+            <div class="score-mini">
+              <span class="micro-label" id="wave-title">ESKINITANG NEON</span>
+              <span class="wave-val" id="wave-val">KALABAN: 8</span>
+            </div>
+          </div>
+          <div id="boss-bar" class="boss-bar hidden">
+            <div class="boss-name-row">
+              <span id="boss-name">DON CARLO — ANG BOSSING</span>
+              <span id="boss-hp-pct">100%</span>
+            </div>
+            <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-right-cluster">
+          <div class="combo-box" id="combo-box">
+            <div class="combo-mult" id="combo-mult">x1</div>
+            <div class="combo-rank" id="combo-rank">PEW PEW!</div>
+            <div class="combo-timer-track"><div class="combo-timer-fill" id="combo-timer-fill"></div></div>
+          </div>
+          <div class="hud-controls">
+            <button class="icon-btn" id="btn-touch-toggle" title="Toggle Touch Pad">🎮</button>
+            <button class="icon-btn" id="btn-music" title="Music">🎵</button>
+            <button class="icon-btn" id="btn-sfx" title="SFX">🔊</button>
+            <button class="icon-btn" id="btn-pause" title="Pause">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tagalog Comms / Comic Callout Banner (positioned cleanly below top bar) -->
+      <div class="comms-banner hidden" id="comms-banner">
+        <div class="comms-speaker" id="comms-speaker">INDAUN</div>
+        <div class="comms-line" id="comms-line">"Walang personalan, trabaho lang."</div>
+      </div>
+
+      <!-- Active Reload Sweet-Spot Bar (Tappable on Mobile!) -->
+      <div id="reload-bar-wrap" class="reload-bar-wrap hidden">
+        <div class="reload-hint">TAP [RELOAD] / [R] SA ORANGE ZONE!</div>
+        <div class="reload-track">
+          <div class="reload-sweet" id="reload-sweet"></div>
+          <div class="reload-cursor" id="reload-cursor"></div>
+        </div>
+      </div>
+
+      <!-- Compact Weapon Strip & Ammo Counter (Bottom Center) -->
+      <div class="hud-weapon-dock">
+        <div class="ammo-compact">
+          <span class="weapon-name" id="weapon-name">9MM "BABA YAGA"</span>
+          <div class="ammo-readout">
+            <span class="ammo-mag" id="ammo-mag">12</span>
+            <span class="ammo-sep">/</span>
+            <span class="ammo-res" id="ammo-res">∞</span>
+          </div>
+          <div class="ammo-pips" id="ammo-pips"></div>
+        </div>
+        <div class="weapon-slots" id="weapon-slots"></div>
+      </div>
+
+      <!-- ==================== MOBILE TOUCHSCREEN CONTROLS LAYER ==================== -->
+      <div id="touch-layer" class="touch-layer">
+        <!-- Left half: Floating Move Joystick -->
+        <div class="touch-zone left-zone" id="move-zone">
+          <div class="stick-hint" id="move-hint">
+            <div class="stick-ring">
+              <div class="stick-nub"></div>
+            </div>
+            <span>TAKBO</span>
+          </div>
+          <div class="joystick-base hidden" id="move-stick-base">
+            <div class="joystick-nub" id="move-stick-nub"></div>
+          </div>
+        </div>
+
+        <!-- Right half: Floating Aim + Auto-Fire Twin Stick -->
+        <div class="touch-zone right-zone" id="aim-zone">
+          <div class="stick-hint" id="aim-hint">
+            <div class="stick-ring aim-ring">
+              <div class="stick-nub aim-nub"></div>
+            </div>
+            <span>TUTOK &amp; PEW</span>
+          </div>
+          <div class="joystick-base aim-base hidden" id="aim-stick-base">
+            <div class="joystick-nub aim-nub" id="aim-stick-nub"></div>
+          </div>
+        </div>
+
+        <!-- Ergonomic Right-Thumb Action Arc -->
+        <div class="touch-action-arc">
+          <button class="touch-btn btn-focus" id="tbtn-focus" aria-label="Bullet Time">
+            <span class="tbtn-icon">⚡</span>
+            <span class="tbtn-label">POKUS</span>
+          </button>
+          <button class="touch-btn btn-dodge" id="tbtn-dodge" aria-label="Dodge Roll">
+            <span class="tbtn-icon">💨</span>
+            <span class="tbtn-label">IWAS</span>
+          </button>
+          <button class="touch-btn btn-takedown" id="tbtn-takedown" aria-label="Gun-Fu Takedown">
+            <span class="tbtn-icon">👊</span>
+            <span class="tbtn-label" id="tbtn-takedown-label">GUN-FU</span>
+          </button>
+          <button class="touch-btn btn-reload" id="tbtn-reload" aria-label="Reload">
+            <span class="tbtn-icon">🔄</span>
+            <span class="tbtn-label">KARGA</span>
+          </button>
+          <button class="touch-btn btn-throw" id="tbtn-throw" aria-label="Throw Gun">
+            <span class="tbtn-icon">🔫</span>
+            <span class="tbtn-label">BATO</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop subtle keyboard hint (hidden on touch devices) -->
+      <div class="desktop-hint-bar" id="desktop-hint-bar">
+        <span><kbd>WASD</kbd> Takbo</span>
+        <span><kbd>LMB</kbd> Pew</span>
+        <span><kbd>RMB/SHIFT</kbd> Pokus</span>
+        <span><kbd>SPACE</kbd> Roll</span>
+        <span><kbd>E</kbd> Gun-Fu</span>
+        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>G</kbd> Throw Gun</span>
+      </div>
+    </div>
+
+    <!-- Big Stylish Center Announcements -->
+    <div id="center-banner" class="center-banner hidden">
+      <div class="center-banner-sub" id="center-banner-sub">STAGE 1</div>
+      <div class="center-banner-main" id="center-banner-main">ESKINITANG NEON</div>
+      <div class="center-banner-quote" id="center-banner-quote">"Kape muna sana ako eh..."</div>
+    </div>
+
+    <!-- ==================== MOBILE-FIRST TITLE SCREEN ==================== -->
+    <div id="screen-title" class="overlay-screen">
+      <div class="title-bg-art"></div>
+      <div class="title-gradient"></div>
+      <div class="title-scroll">
+        <div class="title-content">
+          <div class="title-hero-showcase">
+            <div class="hero-card">
+              <img id="title-hero-img" src="assets/indaun-approved.jpg" alt="Indaun" />
+              <div class="approved-ribbon">INDAUN APPROVED ✓</div>
+              <div class="hero-quote-bubble">"Walang personalan, trabaho lang... PEW PEW!"</div>
+            </div>
+          </div>
+
+          <div class="title-main-col">
+            <div class="eyebrow-pill">📱 MOBILE-FIRST JOHN WICK MANILA SHOOTER</div>
+            <h1 class="game-logo">
+              <span class="logo-pew1">PEW</span>
+              <span class="logo-pew2">PEW</span>
+            </h1>
+            <div class="logo-subtitle">INDAUN: <span>ANG BABA YAGA NG MAYNILA</span></div>
+            <p class="title-pitch">
+              Sino ba kasing nag-istorbo sa chill ni <strong>Indaun</strong>? Gamit ang twin-stick touch controls, bullet-time <strong>Pokus</strong>, gun-fu takedowns, at dart sa noo — ubusin ang sindikato sa neon streets ng Maynila!
+            </p>
+
+            <div class="title-actions">
+              <button id="btn-play" class="cta-btn primary">
+                <span>🔥 TARA, RATRATAN NA!</span>
+                <small>STORY MODE · 4 MANILA STAGES + BOSS</small>
+              </button>
+              <button id="btn-endless" class="cta-btn secondary">
+                <span>💀 CONTINENTAL SURVIVAL</span>
+                <small>ENDLESS WAVES · HIGH SCORE</small>
+              </button>
+            </div>
+
+            <div class="highscore-chip">
+              <span>🏆 PINAKAMATAAS NA SCORE</span>
+              <strong id="title-highscore">0</strong>
+            </div>
+
+            <div class="controls-card">
+              <div class="controls-title">📱 TOUCH CONTROLS &amp; DESKTOP READY</div>
+              <div class="controls-grid">
+                <div><strong>Left Thumb</strong> Takbo (360°)</div>
+                <div><strong>Right Thumb</strong> Tutok + Auto-Pew</div>
+                <div><strong>⚡ POKUS</strong> Slow-Mo Bullet Time</div>
+                <div><strong>💨 IWAS</strong> Invulnerable Dodge Roll</div>
+                <div><strong>👊 GUN-FU</strong> Close Finisher / Kunin Baril</div>
+                <div><strong>🔄 KARGA</strong> Active Reload (Orange Zone!)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PAUSE SCREEN ==================== -->
+    <div id="screen-pause" class="overlay-screen modal-screen hidden">
+      <div class="modal-card">
+        <div class="modal-eyebrow">SANDALI LANG, PRE</div>
+        <h2 class="modal-title">PAHINGA MUNA</h2>
+        <p class="modal-quote" id="pause-quote">"Teka, mag-kape muna tayo saglit."</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="cta-btn primary"><span>TULOY ANG LABAN!</span></button>
+          <button id="btn-restart-pause" class="cta-btn secondary"><span>ULITIN MULA SIMULA</span></button>
+          <button id="btn-menu-pause" class="cta-btn ghost"><span>BALIK SA MENU</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== GAME OVER / VICTORY SCREEN ==================== -->
+    <div id="screen-end" class="overlay-screen modal-screen hidden">
+      <div class="modal-card end-card">
+        <div class="end-media-col">
+          <div class="end-portrait-wrap">
+            <img id="end-img" src="assets/indaun-approved.jpg" alt="Indaun" />
+            <video id="end-video" class="hidden" loop muted playsinline>
+              <source src="assets/indaun-sigh.mp4" type="video/mp4" />
+            </video>
+            <div class="end-stamp" id="end-stamp">INDAUN APPROVED!</div>
+          </div>
+        </div>
+        <div class="end-info-col">
+          <div class="modal-eyebrow" id="end-eyebrow">MISYON TAPOS!</div>
+          <h2 class="modal-title" id="end-title">INDAUN APPROVED!</h2>
+          <p class="modal-quote" id="end-quote">"Sabi ko na sa inyo eh, walang sablay 'to."</p>
+          <div class="stats-grid">
+            <div class="stat-pill"><span>SCORE</span><strong id="stat-score">0</strong></div>
+            <div class="stat-pill"><span>NAUBOS</span><strong id="stat-kills">0</strong></div>
+            <div class="stat-pill"><span>MAX COMBO</span><strong id="stat-combo">x1</strong></div>
+            <div class="stat-pill"><span>GUN-FU</span><strong id="stat-takedowns">0</strong></div>
+            <div class="stat-pill"><span>CRITS</span><strong id="stat-crits">0</strong></div>
+            <div class="stat-pill"><span>RANK</span><strong id="stat-rank">S+</strong></div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-retry" class="cta-btn primary"><span>🔥 ISA PA! (PLAY AGAIN)</span></button>
+            <button id="btn-menu-end" class="cta-btn ghost"><span>BALIK SA MENU</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>

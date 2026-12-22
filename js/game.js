@@ -1,0 +1,1767 @@
+// PEW PEW — Mobile-First John Wick Action Shooter featuring INDAUN!
+
+import { sound } from './audio.js';
+import { TAGALOG_LINES, pick, getComboRank } from './lines.js';
+import { WEAPONS, WEAPON_ORDER } from './weapons.js';
+import { STAGES } from './stages.js';
+import { renderGame } from './renderer.js';
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+// DOM Refs
+const el = {
+  hud: document.getElementById('hud'),
+  fxOverlay: document.getElementById('fx-overlay'),
+  screenTitle: document.getElementById('screen-title'),
+  screenPause: document.getElementById('screen-pause'),
+  screenEnd: document.getElementById('screen-end'),
+  centerBanner: document.getElementById('center-banner'),
+  centerSub: document.getElementById('center-banner-sub'),
+  centerMain: document.getElementById('center-banner-main'),
+  centerQuote: document.getElementById('center-banner-quote'),
+  portraitFrame: document.getElementById('hud-portrait-frame'),
+  portraitBadge: document.getElementById('portrait-badge'),
+  stagePill: document.getElementById('hud-stage-pill'),
+  hpFill: document.getElementById('hp-fill'),
+  hpText: document.getElementById('hp-text'),
+  focusFill: document.getElementById('focus-fill'),
+  focusText: document.getElementById('focus-text'),
+  scoreVal: document.getElementById('score-val'),
+  waveTitle: document.getElementById('wave-title'),
+  waveVal: document.getElementById('wave-val'),
+  bossBar: document.getElementById('boss-bar'),
+  bossName: document.getElementById('boss-name'),
+  bossHpPct: document.getElementById('boss-hp-pct'),
+  bossFill: document.getElementById('boss-fill'),
+  comboBox: document.getElementById('combo-box'),
+  comboMult: document.getElementById('combo-mult'),
+  comboRank: document.getElementById('combo-rank'),
+  comboTimerFill: document.getElementById('combo-timer-fill'),
+  commsBanner: document.getElementById('comms-banner'),
+  commsSpeaker: document.getElementById('comms-speaker'),
+  commsLine: document.getElementById('comms-line'),
+  reloadWrap: document.getElementById('reload-bar-wrap'),
+  reloadCursor: document.getElementById('reload-cursor'),
+  weaponName: document.getElementById('weapon-name'),
+  ammoMag: document.getElementById('ammo-mag'),
+  ammoRes: document.getElementById('ammo-res'),
+  ammoPips: document.getElementById('ammo-pips'),
+  weaponSlots: document.getElementById('weapon-slots'),
+  titleHighscore: document.getElementById('title-highscore'),
+  touchLayer: document.getElementById('touch-layer'),
+  desktopHint: document.getElementById('desktop-hint-bar'),
+  moveZone: document.getElementById('move-zone'),
+  aimZone: document.getElementById('aim-zone'),
+  moveHint: document.getElementById('move-hint'),
+  aimHint: document.getElementById('aim-hint'),
+  moveBase: document.getElementById('move-stick-base'),
+  moveNub: document.getElementById('move-stick-nub'),
+  aimBase: document.getElementById('aim-stick-base'),
+  aimNub: document.getElementById('aim-stick-nub'),
+  tbtnFocus: document.getElementById('tbtn-focus'),
+  tbtnDodge: document.getElementById('tbtn-dodge'),
+  tbtnTakedown: document.getElementById('tbtn-takedown'),
+  tbtnTakedownLabel: document.getElementById('tbtn-takedown-label'),
+  tbtnReload: document.getElementById('tbtn-reload'),
+  tbtnThrow: document.getElementById('tbtn-throw'),
+  btnTouchToggle: document.getElementById('btn-touch-toggle'),
+  btnMusic: document.getElementById('btn-music'),
+  btnSfx: document.getElementById('btn-sfx'),
+  btnPause: document.getElementById('btn-pause'),
+  endImg: document.getElementById('end-img'),
+  endVideo: document.getElementById('end-video'),
+  endStamp: document.getElementById('end-stamp'),
+  endEyebrow: document.getElementById('end-eyebrow'),
+  endTitle: document.getElementById('end-title'),
+  endQuote: document.getElementById('end-quote'),
+  statScore: document.getElementById('stat-score'),
+  statKills: document.getElementById('stat-kills'),
+  statCombo: document.getElementById('stat-combo'),
+  statTakedowns: document.getElementById('stat-takedowns'),
+  statCrits: document.getElementById('stat-crits'),
+  statRank: document.getElementById('stat-rank')
+};
+
+const STORAGE_KEY = 'pew_pew_indaun_highscore_v1';
+let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+el.titleHighscore.textContent = highScore.toLocaleString();
+
+// Detect mobile / touch-first device (still toggleable on desktop!)
+const isTouchPrimary = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 920;
+
+const state = {
+  screen: 'title', // title | playing | paused | end
+  mode: 'story',   // story | endless
+  touchEnabled: isTouchPrimary,
+  width: window.innerWidth,
+  height: window.innerHeight,
+  time: 0,
+  hitstop: 0,
+  bulletTime: false,
+  bulletTimeToggle: false,
+  stageIndex: 0,
+  waveIndex: 0,
+  endlessWave: 1,
+  stage: null,
+  waveClearDelay: 0,
+  score: 0,
+  kills: 0,
+  takedowns: 0,
+  crits: 0,
+  combo: 0,
+  maxCombo: 1,
+  comboTimer: 0,
+  commsTimer: 0,
+  bannerTimer: 0,
+  takedownTarget: null,
+  nearbyPickup: null,
+  camera: { x: 750, y: 550, zoom: 1, shake: 0, shakeX: 0, shakeY: 0 },
+  keys: {},
+  mouse: { x: 0, y: 0, down: false, rmb: false, active: false },
+  touch: {
+    moveId: null, moveStartX: 0, moveStartY: 0, moveX: 0, moveY: 0,
+    aimId: null, aimStartX: 0, aimStartY: 0, aimX: 0, aimY: 0, firing: false, tapTime: 0
+  },
+  player: null,
+  enemies: [],
+  bullets: [],
+  pickups: [],
+  decals: [],
+  particles: [],
+  floatTexts: [],
+  bubbles: [],
+  thrownGuns: []
+};
+
+function createPlayer(x, y) {
+  const inventory = {};
+  for (const id of WEAPON_ORDER) {
+    const w = WEAPONS[id];
+    inventory[id] = {
+      owned: id === 'pistol',
+      mag: w.magSize,
+      reserve: w.infiniteReserve ? Infinity : (w.startReserve || 0)
+    };
+  }
+  return {
+    x, y,
+    vx: 0, vy: 0,
+    radius: 20,
+    angle: 0,
+    hp: 100,
+    maxHp: 100,
+    focus: 100,
+    maxFocus: 100,
+    speed: 315,
+    weaponId: 'pistol',
+    inventory,
+    fireCooldown: 0,
+    recoil: 0,
+    muzzleFlash: 0,
+    reloading: false,
+    reloadProgress: 0,
+    reloadAttempted: false,
+    perfectCritReady: false,
+    dodgeTimer: 0,
+    dodgeCooldown: 0,
+    dodgeDirX: 1,
+    dodgeDirY: 0,
+    invulnTimer: 0,
+    hurtFlash: 0,
+    stepPhase: 0,
+    ghosts: [],
+    lastShotSide: 1
+  };
+}
+
+function cloneStage(stageDef) {
+  return {
+    ...stageDef,
+    obstacles: stageDef.obstacles.map(o => ({ ...o, maxHp: o.hp || 999, broken: false }))
+  };
+}
+
+// ==================== RESIZE & RESPONSIVE CAMERA ====================
+function handleResize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  state.width = window.innerWidth;
+  state.height = window.innerHeight;
+  canvas.width = Math.floor(state.width * dpr);
+  canvas.height = Math.floor(state.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Mobile-first zoom: keep clear tactical visibility on narrow portrait & wide landscape
+  const minDim = Math.min(state.width, state.height);
+  if (minDim < 500) state.camera.zoom = 0.72;
+  else if (minDim < 740) state.camera.zoom = 0.86;
+  else state.camera.zoom = 1.0;
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+
+function syncTouchModeUI() {
+  el.touchLayer.classList.toggle('hidden-touch', !state.touchEnabled);
+  el.desktopHint.classList.toggle('hidden-desktop', state.touchEnabled);
+  el.btnTouchToggle.classList.toggle('muted', !state.touchEnabled);
+}
+syncTouchModeUI();
+
+// ==================== GAME FLOW ====================
+function startGame(mode = 'story') {
+  sound.init();
+  sound.startMusic();
+  state.mode = mode;
+  state.screen = 'playing';
+  state.score = 0;
+  state.kills = 0;
+  state.takedowns = 0;
+  state.crits = 0;
+  state.combo = 0;
+  state.maxCombo = 1;
+  state.comboTimer = 0;
+  state.stageIndex = 0;
+  state.waveIndex = 0;
+  state.endlessWave = 1;
+  state.bulletTime = false;
+  state.bulletTimeToggle = false;
+  state.hitstop = 0;
+
+  el.screenTitle.classList.add('hidden');
+  el.screenPause.classList.add('hidden');
+  el.screenEnd.classList.add('hidden');
+  el.hud.classList.remove('hidden');
+  el.endVideo.pause();
+
+  loadStage(0, true);
+}
+
+function loadStage(index, freshPlayer = false) {
+  const def = STAGES[index % STAGES.length];
+  state.stage = cloneStage(def);
+  state.waveIndex = 0;
+  state.enemies = [];
+  state.bullets = [];
+  state.pickups = [];
+  state.decals = [];
+  state.particles = [];
+  state.floatTexts = [];
+  state.bubbles = [];
+  state.thrownGuns = [];
+  state.waveClearDelay = 0;
+
+  const px = state.stage.width / 2;
+  const py = state.stage.height - 160;
+  if (freshPlayer || !state.player) {
+    state.player = createPlayer(px, py);
+  } else {
+    state.player.x = px;
+    state.player.y = py;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 35);
+    state.player.focus = state.player.maxFocus;
+    state.player.reloading = false;
+  }
+
+  state.camera.x = px;
+  state.camera.y = py;
+  el.stagePill.textContent = state.mode === 'endless' ? `WAVE ${state.endlessWave}` : def.short;
+  el.waveTitle.textContent = def.name;
+
+  showCenterBanner(
+    state.mode === 'endless' ? `CONTINENTAL SURVIVAL · WAVE ${state.endlessWave}` : `STAGE ${def.id} · ${def.subtitle}`,
+    def.name,
+    def.quote,
+    2.6
+  );
+  sayLine('INDAUN', pick(TAGALOG_LINES.stageStart), false, true);
+  spawnCurrentWave();
+  renderWeaponSlots();
+  updateHUD();
+}
+
+function spawnCurrentWave() {
+  state.enemies = [];
+  let waveSpec;
+  if (state.mode === 'endless') {
+    const w = state.endlessWave;
+    const isBoss = w % 4 === 0;
+    waveSpec = {
+      isBossWave: isBoss,
+      drop: WEAPON_ORDER[1 + (w % (WEAPON_ORDER.length - 1))],
+      enemies: isBoss
+        ? [{ type: 'boss', count: 1 }, { type: 'smg', count: 2 + Math.floor(w / 3) }, { type: 'rusher', count: 2 }]
+        : [
+            { type: 'thug', count: 3 + Math.min(w, 6) },
+            { type: 'rusher', count: 2 + Math.floor(w / 2) },
+            { type: 'shotgunner', count: Math.floor((w + 1) / 2) },
+            { type: 'smg', count: Math.floor(w / 2) },
+            { type: 'sniper', count: w >= 3 ? Math.min(3, Math.floor(w / 2)) : 0 },
+            { type: 'heavy', count: w >= 5 ? Math.min(2, Math.floor(w / 4)) : 0 }
+          ]
+    };
+  } else {
+    waveSpec = state.stage.waves[state.waveIndex];
+  }
+
+  if (!waveSpec) return;
+
+  for (const group of waveSpec.enemies) {
+    for (let i = 0; i < group.count; i++) {
+      spawnEnemy(group.type);
+    }
+  }
+
+  if (waveSpec.drop) {
+    spawnWeaponPickup(state.stage.width / 2 + (Math.random() - 0.5) * 280, state.stage.height / 2 + (Math.random() - 0.5) * 160, waveSpec.drop);
+  }
+
+  if (waveSpec.isBossWave) {
+    el.bossBar.classList.remove('hidden');
+    sayLine('DON CARLO', TAGALOG_LINES.bossIntro[0].replace('DON CARLO: ', ''), true);
+    setTimeout(() => {
+      if (state.screen === 'playing') {
+        sayLine('INDAUN', TAGALOG_LINES.bossIntro[1].replace('INDAUN: ', ''), false, true);
+      }
+    }, 2200);
+  } else {
+    el.bossBar.classList.add('hidden');
+    if (state.enemies.length > 0 && Math.random() < 0.85) {
+      const talker = state.enemies[0];
+      addBubble(talker.x, talker.y - 26, pick(TAGALOG_LINES.enemySpawn), false);
+    }
+  }
+}
+
+function spawnEnemy(type) {
+  const { width: w, height: h } = state.stage;
+  let x = 120, y = 120;
+  for (let tries = 0; tries < 25; tries++) {
+    const edge = Math.floor(Math.random() * 3); // top, left, right (away from player spawn)
+    if (edge === 0) { x = 100 + Math.random() * (w - 200); y = 90 + Math.random() * 180; }
+    else if (edge === 1) { x = 80 + Math.random() * 140; y = 120 + Math.random() * (h - 320); }
+    else { x = w - 220 + Math.random() * 140; y = 120 + Math.random() * (h - 320); }
+    if (type === 'boss') { x = w / 2; y = 190; }
+    const distP = Math.hypot(x - state.player.x, y - state.player.y);
+    if (distP > 290 && !collidesObstacle(x, y, 24)) break;
+  }
+
+  const specs = {
+    thug:       { hp: 55,  speed: 145, radius: 19, range: 430, fireRate: 1.35, dmg: 10, score: 150, bSpeed: 470, color: '#ff5277' },
+    rusher:     { hp: 45,  speed: 245, radius: 17, range: 48,  fireRate: 0.75, dmg: 14, score: 175, melee: true, color: '#ff2a85' },
+    shotgunner: { hp: 85,  speed: 125, radius: 21, range: 320, fireRate: 1.85, dmg: 8,  score: 240, pellets: 5, spread: 0.42, bSpeed: 450, color: '#ff8a2e' },
+    smg:        { hp: 65,  speed: 165, radius: 19, range: 390, fireRate: 0.34, burst: 4, dmg: 7, score: 220, bSpeed: 510, color: '#00e5ff' },
+    sniper:     { hp: 50,  speed: 110, radius: 18, range: 720, fireRate: 2.5,  dmg: 22, score: 280, sniper: true, bSpeed: 880, color: '#f062ff' },
+    heavy:      { hp: 185, speed: 95,  radius: 25, range: 400, fireRate: 0.95, dmg: 11, score: 380, pellets: 3, spread: 0.22, bSpeed: 490, color: '#ffd166' },
+    boss:       { hp: 880, speed: 125, radius: 34, range: 640, fireRate: 0.22, dmg: 10, score: 2500, bSpeed: 540, color: '#ff2a85' }
+  };
+  const s = specs[type] || specs.thug;
+  state.enemies.push({
+    type,
+    x, y,
+    vx: 0, vy: 0,
+    angle: Math.atan2(state.player.y - y, state.player.x - x),
+    hp: s.hp,
+    maxHp: s.hp,
+    speed: s.speed,
+    radius: s.radius,
+    range: s.range,
+    fireRate: s.fireRate,
+    fireTimer: 0.7 + Math.random() * 0.9,
+    burstLeft: s.burst || 0,
+    dmg: s.dmg,
+    score: s.score,
+    pellets: s.pellets || 1,
+    spread: s.spread || 0.08,
+    bSpeed: s.bSpeed || 480,
+    bColor: s.color,
+    melee: !!s.melee,
+    sniper: !!s.sniper,
+    laserTelegraph: 0,
+    hurtFlash: 0,
+    stunTimer: 0,
+    stuckDart: 0,
+    strafeDir: Math.random() < 0.5 ? -1 : 1,
+    strafeTimer: 1 + Math.random() * 2,
+    phase: 1,
+    bossActionTimer: 3.0
+  });
+}
+
+function spawnWeaponPickup(x, y, weaponId) {
+  const w = WEAPONS[weaponId];
+  state.pickups.push({
+    kind: 'weapon',
+    weaponId,
+    x, y,
+    label: w.short,
+    subLabel: w.tag
+  });
+}
+
+function spawnMedkit(x, y) {
+  state.pickups.push({
+    kind: 'medkit',
+    x, y,
+    label: '+HP',
+    subLabel: 'KAPE +35'
+  });
+}
+
+// ==================== COMBAT ACTIONS ====================
+function tryShoot() {
+  const p = state.player;
+  if (!p || p.dodgeTimer > 0 || p.fireCooldown > 0) return;
+  const w = WEAPONS[p.weaponId];
+  const inv = p.inventory[p.weaponId];
+
+  if (p.reloading) return;
+
+  if (inv.mag <= 0) {
+    sound.playDryClick();
+    startReload();
+    return;
+  }
+
+  inv.mag--;
+  p.fireCooldown = w.fireRate;
+  p.recoil = Math.min(18, p.recoil + w.recoil);
+  p.muzzleFlash = 0.065;
+  addCameraShake(w.shake);
+  sound.playShot(w.id);
+  if (navigator.vibrate) navigator.vibrate(w.id === 'shotgun' ? 24 : 10);
+
+  const superCrit = p.perfectCritReady;
+  if (superCrit) p.perfectCritReady = false;
+
+  // Alternate barrels for dual-wielding John Wick feel!
+  p.lastShotSide *= -1;
+  const sideOffset = w.dual ? p.lastShotSide * 11 : 4;
+  const perpX = -Math.sin(p.angle) * sideOffset;
+  const perpY = Math.cos(p.angle) * sideOffset;
+  const mx = p.x + Math.cos(p.angle) * 28 + perpX;
+  const my = p.y + Math.sin(p.angle) * 28 + perpY;
+
+  for (let i = 0; i < w.pellets; i++) {
+    const spread = (Math.random() - 0.5) * w.spread;
+    const a = p.angle + spread;
+    const isCrit = superCrit || Math.random() < w.critChance;
+    state.bullets.push({
+      x: mx,
+      y: my,
+      vx: Math.cos(a) * w.bulletSpeed,
+      vy: Math.sin(a) * w.bulletSpeed,
+      angle: a,
+      damage: w.damage * (isCrit ? w.critMul : 1) * (superCrit ? 1.35 : 1),
+      isCrit,
+      fromPlayer: true,
+      color: superCrit ? '#ffd166' : w.color,
+      tracerLen: w.tracerLen,
+      pierce: w.pierce,
+      knockback: w.knockback,
+      isDart: !!w.isDart,
+      isPencil: !!w.isPencil,
+      incendiary: !!w.incendiary,
+      life: 1.5,
+      hitIds: new Set()
+    });
+  }
+
+  // Eject brass shell casing onto the Manila street!
+  if (!w.isDart && !w.isPencil) {
+    const ejectA = p.angle + (Math.PI / 2) * p.lastShotSide + (Math.random() - 0.5) * 0.5;
+    addDecal({
+      type: 'shell',
+      x: p.x + Math.cos(ejectA) * (14 + Math.random() * 14),
+      y: p.y + Math.sin(ejectA) * (14 + Math.random() * 14),
+      angle: Math.random() * Math.PI,
+      alpha: 0.85
+    });
+  }
+
+  // Muzzle spark burst
+  spawnSparks(mx, my, p.angle, w.incendiary ? 10 : 5, w.color);
+
+  if (inv.mag === 0) {
+    startReload();
+  }
+  updateHUD();
+}
+
+function startReload() {
+  const p = state.player;
+  const w = WEAPONS[p.weaponId];
+  const inv = p.inventory[p.weaponId];
+  if (p.reloading) {
+    // Active Reload Sweet-Spot Check!! (Orange zone: 0.50 to 0.72)
+    if (!p.reloadAttempted) {
+      p.reloadAttempted = true;
+      if (p.reloadProgress >= 0.48 && p.reloadProgress <= 0.75) {
+        finishReload(true);
+      } else {
+        sound.playDryClick();
+        addFloatText(p.x, p.y - 34, 'SABLAY!', '#ff3355', false);
+      }
+    }
+    return;
+  }
+
+  if (inv.mag >= w.magSize) return;
+  if (!w.infiniteReserve && inv.reserve <= 0) {
+    // Out of ammo! Switch back to 9mm Baba Yaga smoothly
+    switchWeapon('pistol');
+    return;
+  }
+
+  p.reloading = true;
+  p.reloadProgress = 0;
+  p.reloadAttempted = false;
+  el.reloadWrap.classList.remove('hidden');
+  if (Math.random() < 0.55) {
+    addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.reload), true);
+  }
+}
+
+function finishReload(perfect = false) {
+  const p = state.player;
+  const w = WEAPONS[p.weaponId];
+  const inv = p.inventory[p.weaponId];
+  if (w.infiniteReserve) {
+    inv.mag = w.magSize;
+  } else {
+    const need = w.magSize - inv.mag;
+    const take = Math.min(need, inv.reserve);
+    inv.mag += take;
+    inv.reserve -= take;
+  }
+  p.reloading = false;
+  p.reloadProgress = 0;
+  el.reloadWrap.classList.add('hidden');
+  sound.playReload(perfect);
+
+  if (perfect) {
+    p.perfectCritReady = true;
+    addFloatText(p.x, p.y - 42, 'SWABE! +CRIT!', '#ffd166', true);
+    sayLine('INDAUN', pick(TAGALOG_LINES.perfectReload), false, true);
+    pulsePortrait('hyped', 'SWABE');
+  }
+  updateHUD();
+}
+
+function triggerDodge() {
+  const p = state.player;
+  if (!p || p.dodgeTimer > 0 || p.dodgeCooldown > 0) return;
+
+  let dx = 0, dy = 0;
+  if (Math.abs(state.touch.moveX) > 0.1 || Math.abs(state.touch.moveY) > 0.1) {
+    dx = state.touch.moveX;
+    dy = state.touch.moveY;
+  } else {
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) dy -= 1;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) dy += 1;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) dx -= 1;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) dx += 1;
+  }
+  if (dx === 0 && dy === 0) {
+    dx = Math.cos(p.angle);
+    dy = Math.sin(p.angle);
+  }
+  const len = Math.hypot(dx, dy) || 1;
+  p.dodgeDirX = dx / len;
+  p.dodgeDirY = dy / len;
+  p.dodgeTimer = 0.24;
+  p.dodgeCooldown = 0.62;
+  p.invulnTimer = 0.3;
+  sound.playDodge();
+  spawnRing(p.x, p.y, '#ff9a2e', 34);
+
+  if (Math.random() < 0.32) {
+    addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.dodge), true);
+  }
+}
+
+function triggerGunFuOrPickup() {
+  const p = state.player;
+  if (!p) return;
+
+  // Priority 1: Close-range John Wick Gun-Fu Takedown!
+  if (state.takedownTarget) {
+    const e = state.takedownTarget;
+    // Dash straight into the enemy!
+    p.x = e.x - Math.cos(Math.atan2(e.y - p.y, e.x - p.x)) * (e.radius + 14);
+    p.y = e.y - Math.sin(Math.atan2(e.y - p.y, e.x - p.x)) * (e.radius + 14);
+    p.invulnTimer = 0.35;
+    state.hitstop = 0.065;
+    addCameraShake(16);
+    sound.playTakedown();
+    spawnRing(e.x, e.y, '#ffd166', 54);
+    spawnSparks(e.x, e.y, p.angle, 18, '#ffd166');
+
+    if (e.type === 'boss') {
+      damageEnemy(e, 140, true, 'GUN-FU!');
+    } else {
+      damageEnemy(e, 9999, true, 'GUN-FU!');
+    }
+
+    // John Wick adrenaline heal + focus refill!
+    p.hp = Math.min(p.maxHp, p.hp + 15);
+    p.focus = Math.min(p.maxFocus, p.focus + 30);
+    state.takedowns++;
+    sayLine('INDAUN', pick(TAGALOG_LINES.takedown), false, true);
+    pulsePortrait('hyped', 'GUN-FU');
+    updateHUD();
+    return;
+  }
+
+  // Priority 2: Pick up nearby weapon / medkit
+  if (state.nearbyPickup) {
+    collectPickup(state.nearbyPickup);
+    return;
+  }
+
+  // Otherwise quick melee shove wave!
+  sound.playDodge();
+  spawnRing(p.x + Math.cos(p.angle) * 24, p.y + Math.sin(p.angle) * 24, '#ff9a2e', 30);
+}
+
+function triggerGunThrow() {
+  const p = state.player;
+  if (!p || state.thrownGuns.length >= 2) return;
+  sound.playDodge();
+  state.thrownGuns.push({
+    x: p.x + Math.cos(p.angle) * 20,
+    y: p.y + Math.sin(p.angle) * 20,
+    vx: Math.cos(p.angle) * 680,
+    vy: Math.sin(p.angle) * 680,
+    spin: 0,
+    life: 0.75
+  });
+  addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.gunThrow), true);
+  // Instant quick-reload bonus if mag was empty!
+  if (p.inventory[p.weaponId].mag === 0) {
+    finishReload(false);
+  }
+}
+
+function toggleBulletTime(forceState = null) {
+  const p = state.player;
+  if (!p) return;
+  const next = forceState !== null ? forceState : !state.bulletTimeToggle;
+  if (next && p.focus < 14) return;
+  if (next !== state.bulletTimeToggle) {
+    state.bulletTimeToggle = next;
+    sound.playBulletTimeToggle(next);
+    if (next) {
+      addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.bulletTime), true);
+    }
+  }
+}
+
+function switchWeapon(weaponId) {
+  const p = state.player;
+  if (!p || !p.inventory[weaponId]?.owned) return;
+  if (p.weaponId === weaponId) return;
+  p.weaponId = weaponId;
+  p.reloading = false;
+  el.reloadWrap.classList.add('hidden');
+  sound.playReload(false);
+  renderWeaponSlots();
+  updateHUD();
+}
+
+function collectPickup(pk) {
+  const p = state.player;
+  const idx = state.pickups.indexOf(pk);
+  if (idx >= 0) state.pickups.splice(idx, 1);
+
+  if (pk.kind === 'medkit') {
+    p.hp = Math.min(p.maxHp, p.hp + 35);
+    addFloatText(p.x, p.y - 32, '+35 HP KAPE!', '#38ef7d', true);
+    sound.playReload(true);
+  } else {
+    const w = WEAPONS[pk.weaponId];
+    const inv = p.inventory[pk.weaponId];
+    inv.owned = true;
+    inv.mag = w.magSize;
+    if (!w.infiniteReserve) inv.reserve += w.startReserve;
+    switchWeapon(pk.weaponId);
+    addFloatText(p.x, p.y - 36, `+ ${w.short}!`, '#ffd166', true);
+    sayLine('INDAUN', pick(TAGALOG_LINES.pickup), false, true);
+  }
+  renderWeaponSlots();
+  updateHUD();
+}
+
+// ==================== DAMAGE, COMBOS & EFFECTS ====================
+function damageEnemy(e, dmg, isCrit = false, customLabel = null) {
+  e.hp -= dmg;
+  e.hurtFlash = 0.09;
+  sound.playHit(isCrit);
+
+  if (isCrit) {
+    state.crits++;
+    addFloatText(e.x, e.y - 26, customLabel || `CRIT ${Math.round(dmg)}!`, '#ffd166', true);
+    if (!customLabel && Math.random() < 0.28) {
+      sayLine('INDAUN', pick(TAGALOG_LINES.crit), false, true);
+    }
+  } else {
+    addFloatText(e.x, e.y - 22, `${Math.round(dmg)}`, '#ffffff', false);
+  }
+
+  // Boss Phase 2 Trigger at 50% HP!
+  if (e.type === 'boss' && e.phase === 1 && e.hp <= e.maxHp * 0.5 && e.hp > 0) {
+    e.phase = 2;
+    e.speed = 165;
+    state.hitstop = 0.08;
+    addCameraShake(18);
+    spawnRing(e.x, e.y, '#ff2a85', 90);
+    sayLine('DON CARLO', TAGALOG_LINES.bossPhase2[0].replace('DON CARLO: ', ''), true);
+    setTimeout(() => {
+      if (state.screen === 'playing') sayLine('INDAUN', TAGALOG_LINES.bossPhase2[1].replace('INDAUN: ', ''), false, true);
+    }, 1900);
+    // Reinforcements!
+    spawnEnemy('rusher');
+    spawnEnemy('smg');
+  }
+
+  if (e.hp <= 0) {
+    killEnemy(e);
+  }
+}
+
+function killEnemy(e) {
+  const idx = state.enemies.indexOf(e);
+  if (idx >= 0) state.enemies.splice(idx, 1);
+
+  state.kills++;
+  state.combo++;
+  state.maxCombo = Math.max(state.maxCombo, state.combo);
+  state.comboTimer = 4.2;
+
+  const mult = Math.min(8, 1 + Math.floor(state.combo / 2));
+  const pts = e.score * mult;
+  state.score += pts;
+
+  // Refill Focus on kill!
+  state.player.focus = Math.min(state.player.maxFocus, state.player.focus + 14);
+
+  sound.playKill(state.combo);
+  state.hitstop = Math.max(state.hitstop, e.type === 'boss' ? 0.14 : 0.032);
+  addCameraShake(e.type === 'boss' ? 24 : 7);
+
+  spawnSparks(e.x, e.y, Math.random() * Math.PI * 2, e.type === 'boss' ? 40 : 14, e.bColor);
+  addDecal({ type: 'ko', x: e.x, y: e.y, color: e.bColor, alpha: 0.48 });
+
+  const rank = getComboRank(state.combo);
+  if (state.combo === 2 || state.combo === 3 || state.combo === 5 || state.combo === 8 || state.combo === 12) {
+    if (rank.quote) sayLine('INDAUN', rank.quote, false, true);
+    pulsePortrait('hyped', `x${state.combo}`);
+  } else if (Math.random() < 0.25) {
+    addBubble(state.player.x, state.player.y - 30, pick(TAGALOG_LINES.kill), true);
+  } else if (Math.random() < 0.3) {
+    addBubble(e.x, e.y - 20, pick(TAGALOG_LINES.enemyPanic), false);
+  }
+
+  // Loot drop chance (medkit or fresh ammo weapon!)
+  if (e.type !== 'boss') {
+    const roll = Math.random();
+    if (state.player.hp < 65 && roll < 0.25) {
+      spawnMedkit(e.x, e.y);
+    } else if (roll < 0.22) {
+      const pool = ['shotgun', 'smg', 'dart', 'pencil'];
+      spawnWeaponPickup(e.x, e.y, pick(pool));
+    }
+  } else {
+    // Boss defeated!
+    sound.playExplosion();
+    sayLine('DON CARLO', TAGALOG_LINES.bossDefeat[0].replace('DON CARLO: ', ''), true);
+    el.bossBar.classList.add('hidden');
+  }
+
+  updateHUD();
+}
+
+function damagePlayer(amount) {
+  const p = state.player;
+  if (!p || p.invulnTimer > 0 || p.dodgeTimer > 0) return;
+
+  p.hp = Math.max(0, p.hp - amount);
+  p.invulnTimer = 0.52;
+  p.hurtFlash = 0.22;
+  addCameraShake(12);
+  sound.playHurt();
+  pulsePortrait('hurt', 'ARAY');
+
+  el.fxOverlay.classList.add('damage-flash');
+  setTimeout(() => el.fxOverlay.classList.remove('damage-flash'), 170);
+
+  if (Math.random() < 0.65) {
+    sayLine('INDAUN', pick(TAGALOG_LINES.hurt), false, false);
+  }
+
+  if (p.hp <= 0) {
+    endGame(false);
+  }
+  updateHUD();
+}
+
+function detonateSuctionDart(e) {
+  sound.playExplosion();
+  addCameraShake(14);
+  spawnRing(e.x, e.y, '#ff2a55', 110);
+  spawnSparks(e.x, e.y, 0, 22, '#ffd166');
+  addDecal({ type: 'scorch', x: e.x, y: e.y, r: 44, alpha: 0.72 });
+  addFloatText(e.x, e.y - 36, 'DART BOOM!!', '#ff2a55', true);
+
+  // Shockwave damages nearby syndicate enemies!
+  for (const other of [...state.enemies]) {
+    const d = Math.hypot(other.x - e.x, other.y - e.y);
+    if (d < 125) {
+      damageEnemy(other, other === e ? 95 : 55, true, 'DART BOOM!');
+      other.stunTimer = Math.max(other.stunTimer, 0.7);
+    }
+  }
+}
+
+// ==================== COLLISION HELPERS ====================
+function collidesObstacle(x, y, r) {
+  for (const o of state.stage.obstacles) {
+    if (o.broken) continue;
+    const cx = Math.max(o.x, Math.min(x, o.x + o.w));
+    const cy = Math.max(o.y, Math.min(y, o.y + o.h));
+    if (Math.hypot(x - cx, y - cy) < r) return o;
+  }
+  return null;
+}
+
+function moveWithCollisions(ent, dx, dy) {
+  const { width: w, height: h } = state.stage;
+  const nx = Math.max(ent.radius + 10, Math.min(w - ent.radius - 10, ent.x + dx));
+  if (!collidesObstacle(nx, ent.y, ent.radius)) ent.x = nx;
+  const ny = Math.max(ent.radius + 10, Math.min(h - ent.radius - 10, ent.y + dy));
+  if (!collidesObstacle(ent.x, ny, ent.radius)) ent.y = ny;
+}
+
+function lineOfSight(x1, y1, x2, y2) {
+  const steps = 10;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const ox = x1 + (x2 - x1) * t;
+    const oy = y1 + (y2 - y1) * t;
+    const hit = collidesObstacle(ox, oy, 4);
+    if (hit && hit.type !== 'glass') return false;
+  }
+  return true;
+}
+
+// ==================== MAIN UPDATE LOOP ====================
+function update(rawDt) {
+  if (state.screen !== 'playing') return;
+
+  // Hitstop freeze frame for juicy John Wick impacts!
+  if (state.hitstop > 0) {
+    state.hitstop -= rawDt;
+    return;
+  }
+
+  const p = state.player;
+  const wantBT = state.bulletTimeToggle || state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.mouse.rmb;
+  if (wantBT && p.focus > 2) {
+    state.bulletTime = true;
+    p.focus = Math.max(0, p.focus - rawDt * 29);
+    if (p.focus <= 1) {
+      state.bulletTime = false;
+      state.bulletTimeToggle = false;
+      sound.playBulletTimeToggle(false);
+    }
+  } else {
+    state.bulletTime = false;
+    p.focus = Math.min(p.maxFocus, p.focus + rawDt * 9.5);
+  }
+
+  sound.setBulletTime(state.bulletTime);
+  el.fxOverlay.classList.toggle('bullet-time', state.bulletTime);
+  el.tbtnFocus.classList.toggle('active', state.bulletTime);
+
+  const timeScale = state.bulletTime ? 0.28 : 1.0;
+  const dt = rawDt * timeScale;
+  const playerDt = rawDt * (state.bulletTime ? 0.62 : 1.0); // Indaun stays faster than bullets in Pokus mode!
+  state.time += dt;
+
+  // 1. Player Movement (Touch Left Stick OR WASD)
+  let mx = state.touch.moveX;
+  let my = state.touch.moveY;
+  if (Math.abs(mx) < 0.05 && Math.abs(my) < 0.05) {
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) my -= 1;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) my += 1;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
+  }
+  const mLen = Math.hypot(mx, my);
+  if (mLen > 1) { mx /= mLen; my /= mLen; }
+
+  if (p.dodgeTimer > 0) {
+    p.dodgeTimer -= playerDt;
+    moveWithCollisions(p, p.dodgeDirX * 690 * playerDt, p.dodgeDirY * 690 * playerDt);
+    p.ghosts.push({ x: p.x, y: p.y, angle: p.angle, weaponId: p.weaponId, alpha: 0.7, stepPhase: p.stepPhase });
+  } else {
+    moveWithCollisions(p, mx * p.speed * playerDt, my * p.speed * playerDt);
+    if (mLen > 0.1) p.stepPhase += playerDt * 15 * mLen;
+  }
+
+  // Decay dodge ghosts & timers
+  for (let i = p.ghosts.length - 1; i >= 0; i--) {
+    p.ghosts[i].alpha -= rawDt * 3.8;
+    if (p.ghosts[i].alpha <= 0) p.ghosts.splice(i, 1);
+  }
+  p.dodgeCooldown = Math.max(0, p.dodgeCooldown - rawDt);
+  p.invulnTimer = Math.max(0, p.invulnTimer - rawDt);
+  p.hurtFlash = Math.max(0, p.hurtFlash - rawDt);
+  p.fireCooldown = Math.max(0, p.fireCooldown - playerDt);
+  p.muzzleFlash = Math.max(0, p.muzzleFlash - rawDt);
+  p.recoil = Math.max(0, p.recoil - rawDt * 42);
+
+  // 2. Player Aiming (Twin-Stick Touch Aim with Smart Assist OR Desktop Mouse!)
+  if (state.touch.aimId !== null && Math.hypot(state.touch.aimX, state.touch.aimY) > 0.12) {
+    let rawAngle = Math.atan2(state.touch.aimY, state.touch.aimX);
+    // Subtle magnetic aim-assist for buttery mobile twin-stick headshots!
+    let bestEnemy = null;
+    let bestDiff = 0.24; // ~14 deg cone
+    for (const e of state.enemies) {
+      const aToE = Math.atan2(e.y - p.y, e.x - p.x);
+      const diff = Math.abs(angleDiff(rawAngle, aToE));
+      if (diff < bestDiff && Math.hypot(e.x - p.x, e.y - p.y) < 620) {
+        bestDiff = diff;
+        bestEnemy = e;
+      }
+    }
+    if (bestEnemy) {
+      const targetA = Math.atan2(bestEnemy.y - p.y, bestEnemy.x - p.x);
+      rawAngle = rawAngle + angleDiff(rawAngle, targetA) * 0.65;
+    }
+    p.angle = rawAngle;
+  } else if (state.mouse.active && !state.touchEnabled) {
+    const worldX = state.camera.x + (state.mouse.x - state.width / 2) / state.camera.zoom;
+    const worldY = state.camera.y + (state.mouse.y - state.height / 2) / state.camera.zoom;
+    p.angle = Math.atan2(worldY - p.y, worldX - p.x);
+  } else if (mLen > 0.2) {
+    // Auto-face nearest threat or movement direction while running on mobile
+    let nearest = null, minD = 420;
+    for (const e of state.enemies) {
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < minD) { minD = d; nearest = e; }
+    }
+    p.angle = nearest ? Math.atan2(nearest.y - p.y, nearest.x - p.x) : Math.atan2(my, mx);
+  }
+
+  // Firing check
+  if (state.touch.firing || (state.mouse.down && !state.touchEnabled)) {
+    tryShoot();
+  }
+
+  // Active Reload progress
+  if (p.reloading) {
+    const w = WEAPONS[p.weaponId];
+    p.reloadProgress += rawDt / w.reloadTime;
+    el.reloadCursor.style.left = `${Math.min(98, p.reloadProgress * 100)}%`;
+    if (p.reloadProgress >= 1) {
+      finishReload(false);
+    }
+  }
+
+  // 3. Detect Closest Takedown Target & Nearby Pickup
+  state.takedownTarget = null;
+  let minTd = 112;
+  for (const e of state.enemies) {
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < minTd) {
+      minTd = d;
+      state.takedownTarget = e;
+    }
+  }
+  state.nearbyPickup = null;
+  for (const pk of state.pickups) {
+    const d = Math.hypot(pk.x - p.x, pk.y - p.y);
+    if (d < 46) {
+      // Auto-collect medkits & ammo smoothly on touch!
+      collectPickup(pk);
+      break;
+    } else if (d < 92) {
+      state.nearbyPickup = pk;
+    }
+  }
+
+  // Light up mobile GUN-FU button when ready!
+  const tdReady = !!state.takedownTarget;
+  el.tbtnTakedown.classList.toggle('ready', tdReady || !!state.nearbyPickup);
+  el.tbtnTakedownLabel.textContent = tdReady ? 'TAKEDOWN!' : state.nearbyPickup ? 'KUNIN' : 'GUN-FU';
+  el.tbtnReload.classList.toggle('urgent', p.inventory[p.weaponId].mag <= Math.ceil(WEAPONS[p.weaponId].magSize * 0.25));
+
+  // 4. Update Thrown Guns
+  for (let i = state.thrownGuns.length - 1; i >= 0; i--) {
+    const tg = state.thrownGuns[i];
+    tg.x += tg.vx * dt;
+    tg.y += tg.vy * dt;
+    tg.spin += dt * 24;
+    tg.life -= dt;
+    let remove = tg.life <= 0 || !!collidesObstacle(tg.x, tg.y, 10);
+    for (const e of state.enemies) {
+      if (Math.hypot(tg.x - e.x, tg.y - e.y) < e.radius + 12) {
+        e.stunTimer = 2.6;
+        damageEnemy(e, 38, true, 'BATO STUN!');
+        sound.playTakedown();
+        spawnSparks(e.x, e.y, 0, 12, '#ff9a2e');
+        remove = true;
+        break;
+      }
+    }
+    if (remove) state.thrownGuns.splice(i, 1);
+  }
+
+  // 5. Update Enemies & Boss AI
+  updateEnemies(dt);
+
+  // 6. Update Bullets
+  updateBullets(dt);
+
+  // 7. Particles, Float Texts, Speech Bubbles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += (pt.vx || 0) * dt;
+    pt.y += (pt.vy || 0) * dt;
+    if (pt.ring) pt.size += pt.grow * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+    const ft = state.floatTexts[i];
+    ft.y -= 38 * rawDt;
+    ft.life -= rawDt;
+    if (ft.life <= 0) state.floatTexts.splice(i, 1);
+  }
+  for (let i = state.bubbles.length - 1; i >= 0; i--) {
+    const b = state.bubbles[i];
+    if (b.followPlayer) { b.x = p.x; b.y = p.y - 26; }
+    b.life -= rawDt;
+    if (b.life <= 0) state.bubbles.splice(i, 1);
+  }
+
+  // 8. Combo & UI Timers
+  if (state.combo > 0) {
+    state.comboTimer -= rawDt;
+    if (state.comboTimer <= 0) {
+      state.combo = 0;
+      state.comboTimer = 0;
+    }
+  }
+  if (state.commsTimer > 0) {
+    state.commsTimer -= rawDt;
+    if (state.commsTimer <= 0) el.commsBanner.classList.add('hidden');
+  }
+  if (state.bannerTimer > 0) {
+    state.bannerTimer -= rawDt;
+    if (state.bannerTimer <= 0) el.centerBanner.classList.add('hidden');
+  }
+
+  // 9. Camera Smooth Follow + Look-Ahead + Shake Decay
+  const lookAhead = 52;
+  const targetCamX = p.x + Math.cos(p.angle) * lookAhead;
+  const targetCamY = p.y + Math.sin(p.angle) * lookAhead;
+  state.camera.x += (targetCamX - state.camera.x) * Math.min(1, rawDt * 7.5);
+  state.camera.y += (targetCamY - state.camera.y) * Math.min(1, rawDt * 7.5);
+  state.camera.shake = Math.max(0, state.camera.shake - rawDt * 42);
+  state.camera.shakeX = (Math.random() - 0.5) * state.camera.shake * 2;
+  state.camera.shakeY = (Math.random() - 0.5) * state.camera.shake * 2;
+
+  // 10. Wave / Stage Progression Check
+  if (state.enemies.length === 0) {
+    if (state.waveClearDelay === 0) {
+      state.waveClearDelay = 2.0;
+      sayLine('INDAUN', pick(TAGALOG_LINES.waveClear), false, true);
+      pulsePortrait('hyped', 'APPRVD');
+      spawnMedkit(state.stage.width / 2, state.stage.height / 2);
+    } else {
+      state.waveClearDelay -= rawDt;
+      if (state.waveClearDelay <= 0) {
+        state.waveClearDelay = 0;
+        advanceWave();
+      }
+    }
+  }
+
+  updateHUD();
+}
+
+function updateEnemies(dt) {
+  const p = state.player;
+  for (const e of [...state.enemies]) {
+    e.hurtFlash = Math.max(0, e.hurtFlash - dt);
+
+    // Suction Dart countdown -> BOOM!
+    if (e.stuckDart > 0) {
+      e.stuckDart -= dt;
+      if (e.stuckDart <= 0) {
+        detonateSuctionDart(e);
+        if (e.hp <= 0) continue;
+      }
+    }
+
+    if (e.stunTimer > 0) {
+      e.stunTimer -= dt;
+      continue;
+    }
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const angleToP = Math.atan2(dy, dx);
+    e.angle = angleToP;
+
+    // Movement behavior
+    e.strafeTimer -= dt;
+    if (e.strafeTimer <= 0) {
+      e.strafeDir *= -1;
+      e.strafeTimer = 1.2 + Math.random() * 1.8;
+    }
+
+    let moveX = 0, moveY = 0;
+    const preferredDist = e.melee ? 10 : e.sniper ? 420 : e.type === 'shotgunner' ? 190 : 270;
+    if (dist > preferredDist) {
+      moveX += (dx / dist);
+      moveY += (dy / dist);
+    } else if (!e.melee && dist < preferredDist * 0.65) {
+      moveX -= (dx / dist) * 0.7;
+      moveY -= (dy / dist) * 0.7;
+    }
+    // Tactical strafing so firefights feel dynamic
+    if (!e.melee) {
+      moveX += (-dy / dist) * 0.55 * e.strafeDir;
+      moveY += (dx / dist) * 0.55 * e.strafeDir;
+    }
+
+    // Soft separation between enemies
+    for (const other of state.enemies) {
+      if (other === e) continue;
+      const sx = e.x - other.x, sy = e.y - other.y;
+      const sd = Math.hypot(sx, sy);
+      if (sd > 0 && sd < e.radius + other.radius + 10) {
+        moveX += (sx / sd) * 0.9;
+        moveY += (sy / sd) * 0.9;
+      }
+    }
+
+    const mLen = Math.hypot(moveX, moveY) || 1;
+    moveWithCollisions(e, (moveX / mLen) * e.speed * dt, (moveY / mLen) * e.speed * dt);
+
+    // Boss special patterns
+    if (e.type === 'boss') {
+      el.bossFill.style.width = `${Math.max(0, (e.hp / e.maxHp) * 100)}%`;
+      el.bossHpPct.textContent = `${Math.max(0, Math.ceil((e.hp / e.maxHp) * 100))}%`;
+      e.bossActionTimer -= dt;
+      if (e.bossActionTimer <= 0) {
+        e.bossActionTimer = e.phase === 2 ? 2.4 : 3.4;
+        // 360 Radial Shotgun Ring Burst!
+        const ringCount = e.phase === 2 ? 14 : 10;
+        for (let k = 0; k < ringCount; k++) {
+          const a = angleToP + (k / ringCount) * Math.PI * 2;
+          spawnEnemyBullet(e, a, 430, 11, '#ffd166');
+        }
+        sound.playShot('shotgun');
+        addCameraShake(8);
+      }
+    }
+
+    // Standard attack / shooting
+    e.fireTimer -= dt;
+    if (e.sniper && e.fireTimer < 0.75 && dist < e.range && lineOfSight(e.x, e.y, p.x, p.y)) {
+      e.laserTelegraph = 0.2;
+    } else {
+      e.laserTelegraph = Math.max(0, e.laserTelegraph - dt);
+    }
+
+    if (e.fireTimer <= 0 && dist < e.range) {
+      if (e.melee) {
+        damagePlayer(e.dmg);
+        e.fireTimer = e.fireRate;
+      } else if (lineOfSight(e.x, e.y, p.x, p.y)) {
+        for (let i = 0; i < e.pellets; i++) {
+          const sp = (Math.random() - 0.5) * e.spread;
+          spawnEnemyBullet(e, angleToP + sp, e.bSpeed, e.dmg, e.bColor);
+        }
+        sound.playShot(e.type === 'shotgunner' ? 'shotgun' : 'smg');
+        e.fireTimer = e.type === 'boss' ? (e.phase === 2 ? 0.19 : 0.28) : e.fireRate + Math.random() * 0.35;
+      }
+    }
+  }
+}
+
+function spawnEnemyBullet(e, angle, speed, dmg, color) {
+  state.bullets.push({
+    x: e.x + Math.cos(angle) * (e.radius + 8),
+    y: e.y + Math.sin(angle) * (e.radius + 8),
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    angle,
+    damage: dmg,
+    fromPlayer: false,
+    color,
+    tracerLen: 18,
+    life: 2.2
+  });
+}
+
+function updateBullets(dt) {
+  const { width: w, height: h } = state.stage;
+  const p = state.player;
+
+  for (let i = state.bullets.length - 1; i >= 0; i--) {
+    const b = state.bullets[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+
+    if (b.incendiary && Math.random() < 0.45) {
+      state.particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, size: 3.5, color: '#ff6a00', life: 0.22, maxLife: 0.22 });
+    }
+
+    // Arena walls
+    if (b.life <= 0 || b.x < 6 || b.x > w - 6 || b.y < 6 || b.y > h - 6) {
+      spawnSparks(b.x, b.y, b.angle + Math.PI, 4, b.color);
+      state.bullets.splice(i, 1);
+      continue;
+    }
+
+    // Obstacles & Breakable VIP Glass!
+    const obs = collidesObstacle(b.x, b.y, 4);
+    if (obs) {
+      if (obs.type === 'glass') {
+        obs.hp -= b.damage;
+        spawnSparks(b.x, b.y, b.angle + Math.PI, 7, '#8ef6ff');
+        if (obs.hp <= 0) {
+          obs.broken = true;
+          sound.playGlassShatter();
+          addCameraShake(6);
+          for (let g = 0; g < 14; g++) {
+            addDecal({
+              type: 'glass',
+              x: obs.x + Math.random() * obs.w,
+              y: obs.y + Math.random() * obs.h,
+              r: 4 + Math.random() * 5,
+              angle: Math.random() * Math.PI,
+              alpha: 0.72
+            });
+          }
+        }
+      } else {
+        spawnSparks(b.x, b.y, b.angle + Math.PI, 5, '#ffd166');
+      }
+      state.bullets.splice(i, 1);
+      continue;
+    }
+
+    if (b.fromPlayer) {
+      let consumed = false;
+      for (const e of [...state.enemies]) {
+        if (b.hitIds.has(e)) continue;
+        if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + 7) {
+          b.hitIds.add(e);
+          // Knockback punch
+          moveWithCollisions(e, Math.cos(b.angle) * (b.knockback * 0.04), Math.sin(b.angle) * (b.knockback * 0.04));
+          spawnSparks(b.x, b.y, b.angle, 7, b.color);
+
+          if (b.isDart) {
+            e.stuckDart = 0.85;
+            e.stunTimer = Math.max(e.stunTimer, 0.95);
+            addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.dartStick), true);
+          }
+
+          damageEnemy(e, b.damage, b.isCrit);
+
+          if (b.pierce > 0) {
+            b.pierce--;
+          } else {
+            consumed = true;
+            break;
+          }
+        }
+      }
+      if (consumed) state.bullets.splice(i, 1);
+    } else {
+      // Enemy bullet hitting Indaun
+      if (Math.hypot(b.x - p.x, b.y - p.y) < p.radius + 4) {
+        if (p.dodgeTimer > 0) {
+          // Stylish dodge deflection spark!
+          spawnSparks(b.x, b.y, b.angle + Math.PI, 6, '#00e5ff');
+        } else {
+          damagePlayer(b.damage);
+          state.bullets.splice(i, 1);
+        }
+      }
+    }
+  }
+}
+
+function advanceWave() {
+  if (state.mode === 'endless') {
+    state.endlessWave++;
+    if (state.endlessWave % 2 === 1) {
+      state.stageIndex = (state.stageIndex + 1) % STAGES.length;
+      loadStage(state.stageIndex, false);
+    } else {
+      el.stagePill.textContent = `WAVE ${state.endlessWave}`;
+      showCenterBanner(`SURVIVAL WAVE ${state.endlessWave}`, 'DAGDAG KALABAN!', '"Sige lang, kaya \'yan!"', 1.8);
+      spawnCurrentWave();
+    }
+    return;
+  }
+
+  state.waveIndex++;
+  if (state.waveIndex < state.stage.waves.length) {
+    showCenterBanner(`WAVE ${state.waveIndex + 1}`, 'REINFORCEMENTS!', '"May pahabol pa pala!"', 1.8);
+    spawnCurrentWave();
+  } else {
+    state.stageIndex++;
+    if (state.stageIndex < STAGES.length) {
+      loadStage(state.stageIndex, false);
+    } else {
+      endGame(true);
+    }
+  }
+}
+
+function endGame(victory) {
+  state.screen = 'end';
+  state.bulletTime = false;
+  state.bulletTimeToggle = false;
+  sound.setBulletTime(false);
+  el.fxOverlay.classList.remove('bullet-time');
+  el.hud.classList.add('hidden');
+  el.screenEnd.classList.remove('hidden');
+
+  if (state.score > highScore) {
+    highScore = state.score;
+    localStorage.setItem(STORAGE_KEY, String(highScore));
+    el.titleHighscore.textContent = highScore.toLocaleString();
+  }
+
+  const rank = state.score >= 22000 ? 'S+' : state.score >= 14000 ? 'S' : state.score >= 8500 ? 'A' : state.score >= 4000 ? 'B' : 'C';
+  el.statScore.textContent = state.score.toLocaleString();
+  el.statKills.textContent = state.kills;
+  el.statCombo.textContent = `x${state.maxCombo}`;
+  el.statTakedowns.textContent = state.takedowns;
+  el.statCrits.textContent = state.crits;
+  el.statRank.textContent = rank;
+
+  if (victory) {
+    el.endEyebrow.textContent = 'MISYON TAPOS · MAYNILA SAVED!';
+    el.endTitle.textContent = 'INDAUN APPROVED!';
+    el.endQuote.textContent = `"${pick(TAGALOG_LINES.victory)}"`;
+    el.endStamp.textContent = 'INDAUN APPROVED ✓';
+    el.endImg.classList.remove('hidden');
+    el.endVideo.classList.add('hidden');
+  } else {
+    el.endEyebrow.textContent = 'NA-KO KA, PRE...';
+    el.endTitle.textContent = 'HAY NAKO...';
+    el.endQuote.textContent = `"${pick(TAGALOG_LINES.gameOver)}"`;
+    el.endStamp.textContent = 'BAWI TAYO!';
+    // Play uploaded Indaun-Manila-Sigh.mp4 reaction clip if decodable, else keep crisp portrait!
+    el.endVideo.currentTime = 0;
+    const playPromise = el.endVideo.play();
+    if (playPromise) {
+      playPromise.then(() => {
+        el.endVideo.classList.remove('hidden');
+        el.endImg.classList.add('hidden');
+      }).catch(() => {
+        el.endImg.classList.remove('hidden');
+        el.endVideo.classList.add('hidden');
+      });
+    }
+  }
+}
+
+// ==================== HUD & VISUAL HELPERS ====================
+function updateHUD() {
+  const p = state.player;
+  if (!p) return;
+  const w = WEAPONS[p.weaponId];
+  const inv = p.inventory[p.weaponId];
+
+  el.hpFill.style.width = `${(p.hp / p.maxHp) * 100}%`;
+  el.hpText.textContent = `${Math.ceil(p.hp)}`;
+  el.focusFill.style.width = `${(p.focus / p.maxFocus) * 100}%`;
+  el.focusText.textContent = `${Math.floor(p.focus)}%`;
+
+  el.scoreVal.textContent = String(state.score).padStart(6, '0');
+  el.waveVal.textContent = `KALABAN: ${state.enemies.length}`;
+
+  if (state.combo > 0) {
+    el.comboBox.classList.add('active');
+    el.comboMult.textContent = `x${state.combo}`;
+    el.comboRank.textContent = getComboRank(state.combo).label;
+    el.comboTimerFill.style.width = `${(state.comboTimer / 4.2) * 100}%`;
+  } else {
+    el.comboBox.classList.remove('active');
+    el.comboTimerFill.style.width = '0%';
+  }
+
+  el.weaponName.textContent = w.name;
+  el.ammoMag.textContent = inv.mag;
+  el.ammoMag.classList.toggle('low', inv.mag <= Math.ceil(w.magSize * 0.25));
+  el.ammoRes.textContent = w.infiniteReserve ? '∞' : inv.reserve;
+
+  // Compact ammo pips (up to 16 pips)
+  const pipCount = Math.min(w.magSize, 16);
+  const filled = Math.ceil((inv.mag / w.magSize) * pipCount);
+  if (el.ammoPips.children.length !== pipCount) {
+    el.ammoPips.innerHTML = '';
+    for (let i = 0; i < pipCount; i++) {
+      const d = document.createElement('div');
+      d.className = 'ammo-pip';
+      el.ammoPips.appendChild(d);
+    }
+  }
+  for (let i = 0; i < pipCount; i++) {
+    el.ammoPips.children[i].classList.toggle('spent', i >= filled);
+  }
+}
+
+function renderWeaponSlots() {
+  const p = state.player;
+  if (!p) return;
+  el.weaponSlots.innerHTML = '';
+  for (const id of WEAPON_ORDER) {
+    const w = WEAPONS[id];
+    const inv = p.inventory[id];
+    const btn = document.createElement('button');
+    btn.className = `weapon-slot${inv.owned ? ' owned' : ''}${p.weaponId === id ? ' active' : ''}`;
+    btn.textContent = w.short;
+    btn.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      if (inv.owned) switchWeapon(id);
+    });
+    el.weaponSlots.appendChild(btn);
+  }
+}
+
+function sayLine(speaker, text, isEnemy = false, alsoBubble = false) {
+  el.commsSpeaker.textContent = speaker;
+  el.commsLine.textContent = `"${text}"`;
+  el.commsBanner.classList.toggle('enemy', isEnemy);
+  el.commsBanner.classList.remove('hidden');
+  state.commsTimer = 3.2;
+  if (alsoBubble && state.player) {
+    addBubble(state.player.x, state.player.y - 30, text, true);
+  }
+}
+
+function showCenterBanner(sub, main, quote, duration = 2.2) {
+  el.centerSub.textContent = sub;
+  el.centerMain.textContent = main;
+  el.centerQuote.textContent = quote;
+  el.centerBanner.classList.remove('hidden');
+  state.bannerTimer = duration;
+}
+
+function pulsePortrait(cls, badge) {
+  el.portraitFrame.classList.remove('hyped', 'hurt');
+  void el.portraitFrame.offsetWidth;
+  el.portraitFrame.classList.add(cls);
+  el.portraitBadge.textContent = badge;
+  setTimeout(() => {
+    el.portraitFrame.classList.remove('hyped', 'hurt');
+    el.portraitBadge.textContent = 'OK';
+  }, 550);
+}
+
+function addCameraShake(amt) {
+  state.camera.shake = Math.min(28, Math.max(state.camera.shake, amt));
+}
+
+function addDecal(d) {
+  state.decals.push(d);
+  if (state.decals.length > 180) state.decals.shift();
+}
+
+function spawnSparks(x, y, angle, count, color) {
+  for (let i = 0; i < count; i++) {
+    const a = angle + (Math.random() - 0.5) * 1.6;
+    const sp = 90 + Math.random() * 280;
+    state.particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      size: 2 + Math.random() * 3.5,
+      color,
+      life: 0.2 + Math.random() * 0.25,
+      maxLife: 0.45
+    });
+  }
+}
+
+function spawnRing(x, y, color, maxSize) {
+  state.particles.push({
+    x, y,
+    ring: true,
+    size: 10,
+    grow: maxSize * 4.5,
+    color,
+    lineWidth: 3.5,
+    life: 0.24,
+    maxLife: 0.24
+  });
+}
+
+function addFloatText(x, y, text, color, big = false) {
+  state.floatTexts.push({ x, y, text, color, big, life: 0.72, maxLife: 0.72 });
+}
+
+function addBubble(x, y, text, isPlayer = false) {
+  if (isPlayer) {
+    // Keep only one player bubble at a time so it stays ultra-readable!
+    state.bubbles = state.bubbles.filter(b => !b.followPlayer);
+  }
+  state.bubbles.push({ x, y, text, isPlayer, followPlayer: isPlayer, life: 1.9 });
+}
+
+function angleDiff(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+// ==================== MOBILE MULTI-TOUCH TWIN-STICK INPUT (POINTER EVENTS) ====================
+const STICK_MAX_R = 46;
+
+el.moveZone.addEventListener('pointerdown', (ev) => {
+  if (state.screen !== 'playing' || !state.touchEnabled) return;
+  if (state.touch.moveId !== null) return;
+  ev.preventDefault();
+  try { el.moveZone.setPointerCapture(ev.pointerId); } catch {}
+  state.touch.moveId = ev.pointerId;
+  state.touch.moveStartX = ev.clientX;
+  state.touch.moveStartY = ev.clientY;
+  state.touch.moveX = 0;
+  state.touch.moveY = 0;
+  el.moveBase.style.left = `${ev.clientX}px`;
+  el.moveBase.style.top = `${ev.clientY}px`;
+  el.moveBase.classList.remove('hidden');
+  el.moveHint.classList.add('active-hide');
+  el.moveNub.style.transform = 'translate(0px, 0px)';
+});
+
+el.moveZone.addEventListener('pointermove', (ev) => {
+  if (ev.pointerId !== state.touch.moveId) return;
+  ev.preventDefault();
+  const dx = ev.clientX - state.touch.moveStartX;
+  const dy = ev.clientY - state.touch.moveStartY;
+  const dist = Math.hypot(dx, dy);
+  const clamped = Math.min(dist, STICK_MAX_R);
+  const a = Math.atan2(dy, dx);
+  const cx = Math.cos(a) * clamped;
+  const cy = Math.sin(a) * clamped;
+  state.touch.moveX = cx / STICK_MAX_R;
+  state.touch.moveY = cy / STICK_MAX_R;
+  el.moveNub.style.transform = `translate(${cx}px, ${cy}px)`;
+});
+
+function endMovePointer(ev) {
+  if (ev.pointerId !== state.touch.moveId) return;
+  state.touch.moveId = null;
+  state.touch.moveX = 0;
+  state.touch.moveY = 0;
+  el.moveBase.classList.add('hidden');
+  el.moveHint.classList.remove('active-hide');
+}
+el.moveZone.addEventListener('pointerup', endMovePointer);
+el.moveZone.addEventListener('pointercancel', endMovePointer);
+
+// Right Half: Twin-Stick Aim + Auto-Fire (drag to aim & shoot, quick-tap for crisp shot!)
+el.aimZone.addEventListener('pointerdown', (ev) => {
+  if (state.screen !== 'playing' || !state.touchEnabled) return;
+  if (state.touch.aimId !== null) return;
+  ev.preventDefault();
+  try { el.aimZone.setPointerCapture(ev.pointerId); } catch {}
+  state.touch.aimId = ev.pointerId;
+  state.touch.aimStartX = ev.clientX;
+  state.touch.aimStartY = ev.clientY;
+  state.touch.aimX = 0;
+  state.touch.aimY = 0;
+  state.touch.tapTime = performance.now();
+  el.aimBase.style.left = `${ev.clientX}px`;
+  el.aimBase.style.top = `${ev.clientY}px`;
+  el.aimBase.classList.remove('hidden', 'firing');
+  el.aimHint.classList.add('active-hide');
+  el.aimNub.style.transform = 'translate(0px, 0px)';
+});
+
+el.aimZone.addEventListener('pointermove', (ev) => {
+  if (ev.pointerId !== state.touch.aimId) return;
+  ev.preventDefault();
+  const dx = ev.clientX - state.touch.aimStartX;
+  const dy = ev.clientY - state.touch.aimStartY;
+  const dist = Math.hypot(dx, dy);
+  const clamped = Math.min(dist, STICK_MAX_R);
+  const a = Math.atan2(dy, dx);
+  const cx = Math.cos(a) * clamped;
+  const cy = Math.sin(a) * clamped;
+  state.touch.aimX = cx / STICK_MAX_R;
+  state.touch.aimY = cy / STICK_MAX_R;
+  el.aimNub.style.transform = `translate(${cx}px, ${cy}px)`;
+  const shouldFire = dist > STICK_MAX_R * 0.2;
+  state.touch.firing = shouldFire;
+  el.aimBase.classList.toggle('firing', shouldFire);
+});
+
+function endAimPointer(ev) {
+  if (ev.pointerId !== state.touch.aimId) return;
+  if (!state.touch.firing && performance.now() - state.touch.tapTime < 240) {
+    tryShoot();
+  }
+  state.touch.aimId = null;
+  state.touch.aimX = 0;
+  state.touch.aimY = 0;
+  state.touch.firing = false;
+  el.aimBase.classList.add('hidden');
+  el.aimBase.classList.remove('firing');
+  el.aimHint.classList.remove('active-hide');
+}
+el.aimZone.addEventListener('pointerup', endAimPointer);
+el.aimZone.addEventListener('pointercancel', endAimPointer);
+
+// Ergonomic Touch Action Buttons (pointerdown works instantaneously on both touch & click!)
+function bindActionBtn(button, fn) {
+  button.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (state.screen !== 'playing') return;
+    button.classList.add('pressed');
+    fn();
+  });
+  const release = () => button.classList.remove('pressed');
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('pointerleave', release);
+}
+
+bindActionBtn(el.tbtnFocus, () => toggleBulletTime());
+bindActionBtn(el.tbtnDodge, () => triggerDodge());
+bindActionBtn(el.tbtnTakedown, () => triggerGunFuOrPickup());
+bindActionBtn(el.tbtnReload, () => startReload());
+bindActionBtn(el.tbtnThrow, () => triggerGunThrow());
+el.reloadWrap.addEventListener('pointerdown', (ev) => {
+  ev.stopPropagation();
+  if (state.screen === 'playing') startReload();
+});
+
+// ==================== DESKTOP MOUSE & KEYBOARD SUPPORT ====================
+window.addEventListener('keydown', (ev) => {
+  state.keys[ev.code] = true;
+  if (ev.code === 'Escape') {
+    if (state.screen === 'playing') pauseGame();
+    else if (state.screen === 'paused') resumeGame();
+  }
+  if (state.screen !== 'playing') return;
+
+  if (ev.code === 'Space') { ev.preventDefault(); triggerDodge(); }
+  if (ev.code === 'KeyE' || ev.code === 'KeyF') triggerGunFuOrPickup();
+  if (ev.code === 'KeyR') startReload();
+  if (ev.code === 'KeyG') triggerGunThrow();
+  if (ev.code === 'KeyQ') {
+    const owned = WEAPON_ORDER.filter(id => state.player.inventory[id].owned);
+    const idx = owned.indexOf(state.player.weaponId);
+    switchWeapon(owned[(idx + 1) % owned.length]);
+  }
+  if (ev.code === 'Digit1') switchWeapon('pistol');
+  if (ev.code === 'Digit2') switchWeapon('shotgun');
+  if (ev.code === 'Digit3') switchWeapon('smg');
+  if (ev.code === 'Digit4') switchWeapon('dart');
+  if (ev.code === 'Digit5') switchWeapon('pencil');
+  if (ev.code === 'KeyM') toggleMusic();
+});
+
+window.addEventListener('keyup', (ev) => {
+  state.keys[ev.code] = false;
+});
+
+canvas.addEventListener('mousemove', (ev) => {
+  state.mouse.x = ev.clientX;
+  state.mouse.y = ev.clientY;
+  state.mouse.active = true;
+});
+
+canvas.addEventListener('mousedown', (ev) => {
+  if (state.screen !== 'playing' || state.touchEnabled) return;
+  if (ev.button === 0) { state.mouse.down = true; tryShoot(); }
+  if (ev.button === 2) { state.mouse.rmb = true; toggleBulletTime(true); }
+});
+
+window.addEventListener('mouseup', (ev) => {
+  if (ev.button === 0) state.mouse.down = false;
+  if (ev.button === 2) { state.mouse.rmb = false; toggleBulletTime(false); }
+});
+
+canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+// ==================== UI BUTTON WIRING ====================
+function pauseGame() {
+  state.screen = 'paused';
+  el.screenPause.classList.remove('hidden');
+}
+
+function resumeGame() {
+  state.screen = 'playing';
+  el.screenPause.classList.add('hidden');
+}
+
+function backToMenu() {
+  state.screen = 'title';
+  state.bulletTime = false;
+  state.bulletTimeToggle = false;
+  sound.setBulletTime(false);
+  el.hud.classList.add('hidden');
+  el.screenPause.classList.add('hidden');
+  el.screenEnd.classList.add('hidden');
+  el.screenTitle.classList.remove('hidden');
+  el.endVideo.pause();
+}
+
+function toggleMusic() {
+  sound.setMusicEnabled(!sound.musicEnabled);
+  el.btnMusic.classList.toggle('muted', !sound.musicEnabled);
+}
+
+function toggleSfx() {
+  sound.setSfxEnabled(!sound.sfxEnabled);
+  el.btnSfx.classList.toggle('muted', !sound.sfxEnabled);
+}
+
+document.getElementById('btn-play').addEventListener('click', () => startGame('story'));
+document.getElementById('btn-endless').addEventListener('click', () => startGame('endless'));
+document.getElementById('btn-resume').addEventListener('click', resumeGame);
+document.getElementById('btn-restart-pause').addEventListener('click', () => startGame(state.mode));
+document.getElementById('btn-menu-pause').addEventListener('click', backToMenu);
+document.getElementById('btn-retry').addEventListener('click', () => startGame(state.mode));
+document.getElementById('btn-menu-end').addEventListener('click', backToMenu);
+el.btnPause.addEventListener('click', () => state.screen === 'playing' ? pauseGame() : resumeGame());
+el.btnMusic.addEventListener('click', toggleMusic);
+el.btnSfx.addEventListener('click', toggleSfx);
+el.btnTouchToggle.addEventListener('click', () => {
+  state.touchEnabled = !state.touchEnabled;
+  syncTouchModeUI();
+});
+
+// ==================== 60FPS RAF LOOP ====================
+let lastTs = performance.now();
+function loop(ts) {
+  const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  if (state.screen === 'playing') {
+    update(rawDt);
+  }
+  if (state.stage && state.player) {
+    renderGame(ctx, state, state.width, state.height);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
