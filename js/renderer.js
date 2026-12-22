@@ -4,7 +4,7 @@ export function renderGame(ctx, state, width, height) {
   const { stage, camera, player, enemies, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
 
   ctx.save();
-  ctx.fillStyle = '#05060b';
+  ctx.fillStyle = '#0d0a0e';
   ctx.fillRect(0, 0, width, height);
 
   // Camera transform with zoom (smart mobile framing) & screen shake
@@ -126,18 +126,17 @@ function drawArenaFloor(ctx, stage, time, bulletTime) {
   if (theme.clubPulse) {
     const beat = 0.5 + 0.5 * Math.sin(time * 8.4);
     ctx.save();
-    ctx.fillStyle = `rgba(255, 42, 133, ${0.06 + beat * 0.08})`;
+    ctx.fillStyle = `rgba(255, 30, 86, ${0.07 + beat * 0.08})`;
     ctx.fillRect(460, 330, w - 920, h - 660);
-    ctx.strokeStyle = `rgba(0, 229, 255, ${0.22 + beat * 0.25})`;
+    ctx.strokeStyle = `rgba(255, 203, 71, ${0.24 + beat * 0.28})`;
     ctx.lineWidth = 3;
     ctx.strokeRect(460, 330, w - 920, h - 660);
-    // Rotating club spotlight cones
     for (let i = 0; i < 2; i++) {
       const a = time * (i === 0 ? 0.7 : -0.55) + i * 2;
       const sx = w / 2 + Math.cos(a) * 320;
       const sy = h / 2 + Math.sin(a) * 210;
       const rg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 220);
-      rg.addColorStop(0, i === 0 ? 'rgba(255,42,133,0.18)' : 'rgba(0,229,255,0.16)');
+      rg.addColorStop(0, i === 0 ? 'rgba(255,30,86,0.2)' : 'rgba(255,203,71,0.16)');
       rg.addColorStop(1, 'transparent');
       ctx.fillStyle = rg;
       ctx.beginPath();
@@ -179,13 +178,13 @@ function drawArenaFloor(ctx, stage, time, bulletTime) {
   }
 
   if (theme.rain) {
-    // Glowing neon puddles reflecting Manila signage
+    // Glowing neon puddles reflecting Manila Sunset Noir signage
     const puddles = [
-      { x: 320, y: 150, rx: 120, ry: 48, c: 'rgba(255, 106, 0, 0.14)' },
-      { x: 780, y: 180, rx: 140, ry: 52, c: 'rgba(0, 229, 255, 0.13)' },
-      { x: 1180, y: 160, rx: 115, ry: 45, c: 'rgba(255, 42, 133, 0.13)' },
-      { x: 520, y: 860, rx: 130, ry: 50, c: 'rgba(0, 229, 255, 0.11)' },
-      { x: 1020, y: 920, rx: 125, ry: 46, c: 'rgba(255, 106, 0, 0.12)' }
+      { x: 320, y: 150, rx: 120, ry: 48, c: 'rgba(255, 203, 71, 0.14)' },
+      { x: 780, y: 180, rx: 140, ry: 52, c: 'rgba(255, 30, 86, 0.14)' },
+      { x: 1180, y: 160, rx: 115, ry: 45, c: 'rgba(30, 242, 166, 0.12)' },
+      { x: 520, y: 860, rx: 130, ry: 50, c: 'rgba(255, 30, 86, 0.12)' },
+      { x: 1020, y: 920, rx: 125, ry: 46, c: 'rgba(255, 203, 71, 0.13)' }
     ];
     for (const p of puddles) {
       ctx.fillStyle = p.c;
@@ -203,7 +202,7 @@ function drawArenaFloor(ctx, stage, time, bulletTime) {
   }
 
   // Arena perimeter neon walls
-  ctx.strokeStyle = bulletTime ? '#00e5ff' : theme.accent;
+  ctx.strokeStyle = bulletTime ? '#1ef2a6' : theme.accent;
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, w - 6, h - 6);
 
@@ -273,40 +272,38 @@ function drawObstacles(ctx, obstacles, time) {
     ctx.fillRect(o.x + 8, o.y + 10, o.w, o.h);
 
     if (o.type === 'jeepney') {
-      // Iconic stylized Neon Manila Jeepney cover!
+      // Iconic stylized Crimson & Gold Manila Jeepney cover!
       const g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
-      g.addColorStop(0, '#1f2940');
-      g.addColorStop(0.5, '#2b3957');
-      g.addColorStop(1, '#192236');
+      g.addColorStop(0, '#3a1423');
+      g.addColorStop(0.5, '#541a2d');
+      g.addColorStop(1, '#260d18');
       ctx.fillStyle = g;
       roundRect(ctx, o.x, o.y, o.w, o.h, 12);
       ctx.fill();
-      ctx.strokeStyle = '#ff6a00';
+      ctx.strokeStyle = '#ffcb47';
       ctx.lineWidth = 3;
       ctx.stroke();
-      // Chrome hood stripes & windshield
-      ctx.fillStyle = '#00e5ff';
-      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#1ef2a6';
+      ctx.globalAlpha = 0.34;
       ctx.fillRect(o.x + 16, o.y + 10, 32, o.h - 20);
       ctx.globalAlpha = 1;
-      // Neon headlights
-      ctx.fillStyle = '#ffd166';
-      ctx.shadowColor = '#ffd166';
+      ctx.fillStyle = '#ffcb47';
+      ctx.shadowColor = '#ffcb47';
       ctx.shadowBlur = 14;
       ctx.fillRect(o.x - 2, o.y + 12, 6, 14);
       ctx.fillRect(o.x - 2, o.y + o.h - 26, 6, 14);
       ctx.shadowBlur = 0;
       if (o.label) {
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = '#ffcb47';
         ctx.font = '700 12px Chakra Petch, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(o.label, o.x + o.w / 2 + 12, o.y + o.h / 2 + 4);
       }
     } else if (o.type === 'glass') {
-      // Breakable John Wick VIP glass partition!
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.22)';
+      // Breakable VIP Jade Glass partition!
+      ctx.fillStyle = 'rgba(30, 242, 166, 0.2)';
       ctx.fillRect(o.x, o.y, o.w, o.h);
-      ctx.strokeStyle = '#8ef6ff';
+      ctx.strokeStyle = '#7affcf';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(o.x, o.y, o.w, o.h);
       // Cracks if damaged
@@ -398,8 +395,8 @@ function drawLasers(ctx, state) {
     const endX = player.x + Math.cos(player.angle) * 440;
     const endY = player.y + Math.sin(player.angle) * 440;
     const lg = ctx.createLinearGradient(lx, ly, endX, endY);
-    lg.addColorStop(0, player.perfectCritReady ? 'rgba(255, 209, 102, 0.65)' : 'rgba(255, 106, 0, 0.42)');
-    lg.addColorStop(1, 'rgba(255, 106, 0, 0)');
+    lg.addColorStop(0, player.perfectCritReady ? 'rgba(255, 203, 71, 0.78)' : 'rgba(30, 242, 166, 0.45)');
+    lg.addColorStop(1, 'rgba(30, 242, 166, 0)');
     ctx.strokeStyle = lg;
     ctx.lineWidth = player.perfectCritReady ? 2.6 : 1.8;
     ctx.beginPath();
@@ -432,7 +429,7 @@ function drawIndaun(ctx, x, y, angle, weaponId, recoil, dodging, time, bulletTim
 
   // Bullet-time aura ring around Indaun
   if (bulletTime) {
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.65)';
+    ctx.strokeStyle = 'rgba(30, 242, 166, 0.72)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, 32 + Math.sin(time * 12) * 3, 0, Math.PI * 2);
@@ -610,7 +607,7 @@ function drawIndaunWeapon(ctx, weaponId, kick, muzzleFlash) {
       ctx.strokeRect(bx + 1, hy - h / 2, len, h);
 
       if (muzzleFlash > 0) {
-        drawMuzzleFlash(ctx, bx + len + 4, hy, weaponId === 'smg' ? '#00e5ff' : '#ffb74d', 11);
+        drawMuzzleFlash(ctx, bx + len + 4, hy, weaponId === 'smg' ? '#1ef2a6' : '#ffcb47', 20);
       }
     }
   } else if (weaponId === 'shotgun') {
@@ -673,14 +670,22 @@ function drawIndaunWeapon(ctx, weaponId, kick, muzzleFlash) {
 function drawMuzzleFlash(ctx, x, y, color, size) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 18;
+  // Outer blaze halo
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.7;
   ctx.beginPath();
-  ctx.moveTo(0, -size * 0.35);
-  ctx.lineTo(size * 1.15, 0);
-  ctx.lineTo(0, size * 0.35);
-  ctx.lineTo(size * 0.4, 0);
+  ctx.arc(4, 0, size * 0.65, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  // Crisp star spike flash
+  ctx.fillStyle = '#fff9e6';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.moveTo(-2, -size * 0.42);
+  ctx.lineTo(size * 1.35, 0);
+  ctx.lineTo(-2, size * 0.42);
+  ctx.lineTo(size * 0.45, 0);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -840,22 +845,32 @@ function drawBullets(ctx, bullets) {
       ctx.closePath();
       ctx.fill();
     } else {
-      // Glowing neon bullet tracer!
-      const len = b.tracerLen || 22;
-      const g = ctx.createLinearGradient(-len, 0, 5, 0);
-      g.addColorStop(0, 'transparent');
-      g.addColorStop(1, b.color);
+      // HIGH-VISIBILITY GLOWING BULLET SLUG & TRACER!
+      const len = b.tracerLen || 42;
+      const g = ctx.createLinearGradient(-len, 0, 8, 0);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      g.addColorStop(0.4, b.color);
+      g.addColorStop(1, '#ffffff');
       ctx.strokeStyle = g;
-      ctx.lineWidth = b.fromPlayer ? 4.2 : 3.8;
+      ctx.lineWidth = b.fromPlayer ? 6.5 : 5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-len, 0);
-      ctx.lineTo(4, 0);
+      ctx.lineTo(6, 0);
       ctx.stroke();
 
-      ctx.fillStyle = '#fff';
+      // Glowing outer aura around bullet tip
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = 0.65;
       ctx.beginPath();
-      ctx.arc(3, 0, b.fromPlayer ? 2.8 : 3.4, 0, Math.PI * 2);
+      ctx.ellipse(4, 0, b.fromPlayer ? 9 : 7, b.fromPlayer ? 4.8 : 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Crisp hot-white brass slug core
+      ctx.fillStyle = '#fffdf5';
+      ctx.beginPath();
+      ctx.ellipse(5, 0, b.fromPlayer ? 6.5 : 4.8, b.fromPlayer ? 2.8 : 2.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

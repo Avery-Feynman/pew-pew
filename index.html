@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07080f" />
+  <meta name="theme-color" content="#0d0a0e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>PEW PEW — Indaun: Baba Yaga ng Maynila</title>
@@ -81,7 +81,7 @@
         </div>
       </div>
 
-      <!-- Tagalog Comms / Comic Callout Banner (positioned cleanly below top bar) -->
+      <!-- Tagalog Comms / Comic Callout Banner -->
       <div class="comms-banner hidden" id="comms-banner">
         <div class="comms-speaker" id="comms-speaker">INDAUN</div>
         <div class="comms-line" id="comms-line">"Walang personalan, trabaho lang."</div>
@@ -89,7 +89,7 @@
 
       <!-- Active Reload Sweet-Spot Bar (Tappable on Mobile!) -->
       <div id="reload-bar-wrap" class="reload-bar-wrap hidden">
-        <div class="reload-hint">TAP [RELOAD] / [R] SA ORANGE ZONE!</div>
+        <div class="reload-hint">TAP [KARGA] / [R] SA GOLD ZONE!</div>
         <div class="reload-track">
           <div class="reload-sweet" id="reload-sweet"></div>
           <div class="reload-cursor" id="reload-cursor"></div>
@@ -131,47 +131,52 @@
             <div class="stick-ring aim-ring">
               <div class="stick-nub aim-nub"></div>
             </div>
-            <span>TUTOK &amp; PEW</span>
+            <span>TUTOK &amp; PUTOK</span>
           </div>
           <div class="joystick-base aim-base hidden" id="aim-stick-base">
             <div class="joystick-nub aim-nub" id="aim-stick-nub"></div>
           </div>
         </div>
 
-        <!-- Ergonomic Right-Thumb Action Arc -->
+        <!-- Ergonomic Right-Thumb Action Buttons (with BIG Primary PUTOK Fire Button!) -->
         <div class="touch-action-arc">
-          <button class="touch-btn btn-focus" id="tbtn-focus" aria-label="Bullet Time">
-            <span class="tbtn-icon">⚡</span>
-            <span class="tbtn-label">POKUS</span>
-          </button>
-          <button class="touch-btn btn-dodge" id="tbtn-dodge" aria-label="Dodge Roll">
-            <span class="tbtn-icon">💨</span>
-            <span class="tbtn-label">IWAS</span>
-          </button>
-          <button class="touch-btn btn-takedown" id="tbtn-takedown" aria-label="Gun-Fu Takedown">
-            <span class="tbtn-icon">👊</span>
-            <span class="tbtn-label" id="tbtn-takedown-label">GUN-FU</span>
-          </button>
-          <button class="touch-btn btn-reload" id="tbtn-reload" aria-label="Reload">
-            <span class="tbtn-icon">🔄</span>
-            <span class="tbtn-label">KARGA</span>
-          </button>
-          <button class="touch-btn btn-throw" id="tbtn-throw" aria-label="Throw Gun">
-            <span class="tbtn-icon">🔫</span>
-            <span class="tbtn-label">BATO</span>
-          </button>
+          <div class="touch-secondary-row">
+            <button class="touch-btn btn-focus" id="tbtn-focus" aria-label="Bullet Time">
+              <span class="tbtn-icon">⚡</span>
+              <span class="tbtn-label">POKUS</span>
+            </button>
+            <button class="touch-btn btn-reload" id="tbtn-reload" aria-label="Reload">
+              <span class="tbtn-icon">🔄</span>
+              <span class="tbtn-label">KARGA</span>
+            </button>
+          </div>
+          <div class="touch-primary-row">
+            <div class="touch-side-col">
+              <button class="touch-btn btn-dodge" id="tbtn-dodge" aria-label="Dodge Roll">
+                <span class="tbtn-icon">💨</span>
+                <span class="tbtn-label">IWAS</span>
+              </button>
+              <button class="touch-btn btn-takedown" id="tbtn-takedown" aria-label="Gun-Fu Takedown">
+                <span class="tbtn-icon">👊</span>
+                <span class="tbtn-label" id="tbtn-takedown-label">GUN-FU</span>
+              </button>
+            </div>
+            <button class="touch-btn btn-putok" id="tbtn-putok" aria-label="Putok / Shoot">
+              <span class="tbtn-icon">🔫</span>
+              <span class="tbtn-label">PUTOK</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Desktop subtle keyboard hint (hidden on touch devices) -->
+      <!-- Desktop subtle keyboard hint -->
       <div class="desktop-hint-bar" id="desktop-hint-bar">
         <span><kbd>WASD</kbd> Takbo</span>
-        <span><kbd>LMB</kbd> Pew</span>
+        <span><kbd>LMB</kbd> Putok</span>
         <span><kbd>RMB/SHIFT</kbd> Pokus</span>
-        <span><kbd>SPACE</kbd> Roll</span>
+        <span><kbd>SPACE</kbd> Iwas</span>
         <span><kbd>E</kbd> Gun-Fu</span>
-        <span><kbd>R</kbd> Reload</span>
-        <span><kbd>G</kbd> Throw Gun</span>
+        <span><kbd>R</kbd> Karga</span>
       </div>
     </div>
 
@@ -197,19 +202,19 @@
           </div>
 
           <div class="title-main-col">
-            <div class="eyebrow-pill">📱 MOBILE-FIRST JOHN WICK MANILA SHOOTER</div>
+            <div class="eyebrow-pill">🔥 MANILA SUNSET NOIR · MOBILE ACTION SHOOTER</div>
             <h1 class="game-logo">
               <span class="logo-pew1">PEW</span>
               <span class="logo-pew2">PEW</span>
             </h1>
             <div class="logo-subtitle">INDAUN: <span>ANG BABA YAGA NG MAYNILA</span></div>
             <p class="title-pitch">
-              Sino ba kasing nag-istorbo sa chill ni <strong>Indaun</strong>? Gamit ang twin-stick touch controls, bullet-time <strong>Pokus</strong>, gun-fu takedowns, at dart sa noo — ubusin ang sindikato sa neon streets ng Maynila!
+              Sino ba kasing nag-istorbo sa chill ni <strong>Indaun</strong>? Gamit ang <strong>PUTOK</strong> button, twin-stick touch controls, <strong>Pokus</strong> bullet-time, gun-fu takedowns, at dart sa noo — linisin ang Maynila!
             </p>
 
             <div class="title-actions">
               <button id="btn-play" class="cta-btn primary">
-                <span>🔥 TARA, RATRATAN NA!</span>
+                <span>🔥 TARA, PUTUKAN NA!</span>
                 <small>STORY MODE · 4 MANILA STAGES + BOSS</small>
               </button>
               <button id="btn-endless" class="cta-btn secondary">
@@ -224,14 +229,14 @@
             </div>
 
             <div class="controls-card">
-              <div class="controls-title">📱 TOUCH CONTROLS &amp; DESKTOP READY</div>
+              <div class="controls-title">📱 TOUCHSCREEN &amp; DESKTOP READY</div>
               <div class="controls-grid">
                 <div><strong>Left Thumb</strong> Takbo (360°)</div>
-                <div><strong>Right Thumb</strong> Tutok + Auto-Pew</div>
+                <div><strong>🔫 PUTOK / Right Stick</strong> Tutok &amp; Baril</div>
                 <div><strong>⚡ POKUS</strong> Slow-Mo Bullet Time</div>
                 <div><strong>💨 IWAS</strong> Invulnerable Dodge Roll</div>
                 <div><strong>👊 GUN-FU</strong> Close Finisher / Kunin Baril</div>
-                <div><strong>🔄 KARGA</strong> Active Reload (Orange Zone!)</div>
+                <div><strong>🔄 KARGA</strong> Active Reload (Gold Zone!)</div>
               </div>
             </div>
           </div>
@@ -278,7 +283,7 @@
             <div class="stat-pill"><span>RANK</span><strong id="stat-rank">S+</strong></div>
           </div>
           <div class="modal-actions">
-            <button id="btn-retry" class="cta-btn primary"><span>🔥 ISA PA! (PLAY AGAIN)</span></button>
+            <button id="btn-retry" class="cta-btn primary"><span>🔥 PUTOKAN ULIT!</span></button>
             <button id="btn-menu-end" class="cta-btn ghost"><span>BALIK SA MENU</span></button>
           </div>
         </div>

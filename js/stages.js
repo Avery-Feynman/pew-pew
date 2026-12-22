@@ -1,4 +1,4 @@
-// Handcrafted Neon-Noir Manila Stages for PEW PEW!
+// Handcrafted Manila Sunset Noir Stages for PEW PEW!
 
 export const STAGES = [
   {
@@ -10,28 +10,24 @@ export const STAGES = [
     width: 1500,
     height: 1100,
     theme: {
-      floorA: '#0c101a',
-      floorB: '#0f1422',
-      grid: 'rgba(0, 229, 255, 0.055)',
-      accent: '#ff6a00',
-      accent2: '#00e5ff',
+      floorA: '#151018',
+      floorB: '#1d141f',
+      grid: 'rgba(255, 203, 71, 0.06)',
+      accent: '#ffcb47',
+      accent2: '#ff1e56',
       rain: true,
       clubPulse: false,
       neonSigns: [
-        { x: 260, y: 24, text: 'KWEK-KWEK 24/7', color: '#ff6a00' },
-        { x: 750, y: 24, text: 'PEW PEW ARCADE', color: '#00e5ff' },
-        { x: 1220, y: 24, text: 'KARAOKE BAR', color: '#ff2a85' }
+        { x: 260, y: 24, text: 'PARES OVERLOAD 24/7', color: '#ffcb47' },
+        { x: 750, y: 24, text: 'PEW PEW ARCADE', color: '#ff1e56' },
+        { x: 1220, y: 24, text: 'KWEK-KWEK NIGHTS', color: '#1ef2a6' }
       ]
     },
     obstacles: [
-      // Parked neon jeepney in upper left
       { x: 250, y: 260, w: 190, h: 86, type: 'jeepney', label: 'MANILA EXPRESS' },
-      // Sari-sari kiosk counter
       { x: 1050, y: 240, w: 170, h: 82, type: 'crate', label: 'SARI-SARI' },
-      // Center street bollards & destructible glass bus-stop
       { x: 670, y: 470, w: 160, h: 32, type: 'glass', hp: 55 },
       { x: 670, y: 610, w: 160, h: 32, type: 'glass', hp: 55 },
-      // Lower cover crates / tricycle
       { x: 290, y: 740, w: 150, h: 80, type: 'crate', label: 'CARGO' },
       { x: 1040, y: 730, w: 175, h: 84, type: 'jeepney', label: 'QUIAPO - DIVISORIA' }
     ],
@@ -44,31 +40,29 @@ export const STAGES = [
     id: 2,
     short: 'S2 · CLUB MNL',
     name: 'CLUB MANILA',
-    subtitle: 'RED CIRCLE VIP LOUNGE · 1:15 AM',
+    subtitle: 'VELVET CRIMSON VIP LOUNGE · 1:15 AM',
     quote: '"Huwag niyo galawin ang headphones ko!"',
     width: 1560,
     height: 1120,
     theme: {
-      floorA: '#13091a',
-      floorB: '#1b0b24',
-      grid: 'rgba(255, 42, 133, 0.09)',
-      accent: '#ff2a85',
-      accent2: '#00e5ff',
+      floorA: '#1c0c16',
+      floorB: '#28101c',
+      grid: 'rgba(255, 30, 86, 0.09)',
+      accent: '#ff1e56',
+      accent2: '#ffcb47',
       rain: false,
       clubPulse: true,
       neonSigns: [
-        { x: 300, y: 24, text: 'VIP LOUNGE', color: '#ff2a85' },
-        { x: 780, y: 24, text: 'CLUB MANILA', color: '#ff6a00' },
-        { x: 1260, y: 24, text: 'DJ INDAUN LIVE', color: '#00e5ff' }
+        { x: 300, y: 24, text: 'VELVET VIP', color: '#ff1e56' },
+        { x: 780, y: 24, text: 'CLUB MANILA', color: '#ffcb47' },
+        { x: 1260, y: 24, text: 'DJ INDAUN LIVE', color: '#1ef2a6' }
       ]
     },
     obstacles: [
-      // Shatterable VIP glass walls around dancefloor!
       { x: 470, y: 310, w: 190, h: 24, type: 'glass', hp: 45 },
       { x: 900, y: 310, w: 190, h: 24, type: 'glass', hp: 45 },
       { x: 470, y: 770, w: 190, h: 24, type: 'glass', hp: 45 },
       { x: 900, y: 770, w: 190, h: 24, type: 'glass', hp: 45 },
-      // Neon club bar & pillars
       { x: 210, y: 470, w: 72, h: 190, type: 'bar', label: 'BAR' },
       { x: 1270, y: 470, w: 72, h: 190, type: 'bar', label: 'VIP' },
       { x: 725, y: 505, w: 110, h: 110, type: 'pillar', label: 'DJ' }
@@ -87,21 +81,20 @@ export const STAGES = [
     width: 1540,
     height: 1100,
     theme: {
-      floorA: '#0a111a',
-      floorB: '#0f1826',
-      grid: 'rgba(255, 209, 102, 0.06)',
-      accent: '#00e5ff',
-      accent2: '#ffd166',
+      floorA: '#121514',
+      floorB: '#181e1c',
+      grid: 'rgba(30, 242, 166, 0.065)',
+      accent: '#1ef2a6',
+      accent2: '#ffcb47',
       rain: true,
       helipad: true,
       neonSigns: [
-        { x: 320, y: 24, text: 'HELIPAD 01', color: '#ffd166' },
-        { x: 770, y: 24, text: 'BGC SKYLINE', color: '#00e5ff' },
-        { x: 1210, y: 24, text: 'CAUTION WIND', color: '#ff6a00' }
+        { x: 320, y: 24, text: 'HELIPAD 01', color: '#ffcb47' },
+        { x: 770, y: 24, text: 'BGC SKYLINE', color: '#1ef2a6' },
+        { x: 1210, y: 24, text: 'CAUTION WIND', color: '#ff1e56' }
       ]
     },
     obstacles: [
-      // HVAC industrial units + glass windbreaks
       { x: 260, y: 250, w: 150, h: 95, type: 'crate', label: 'HVAC-01' },
       { x: 1130, y: 250, w: 150, h: 95, type: 'crate', label: 'HVAC-02' },
       { x: 260, y: 745, w: 150, h: 95, type: 'crate', label: 'POWER' },
@@ -123,26 +116,24 @@ export const STAGES = [
     width: 1600,
     height: 1140,
     theme: {
-      floorA: '#140e12',
-      floorB: '#1d1419',
-      grid: 'rgba(255, 209, 102, 0.08)',
-      accent: '#ffd166',
-      accent2: '#ff3355',
+      floorA: '#171110',
+      floorB: '#211714',
+      grid: 'rgba(255, 203, 71, 0.085)',
+      accent: '#ffcb47',
+      accent2: '#ff1e56',
       rain: false,
       marble: true,
       neonSigns: [
-        { x: 350, y: 24, text: 'CONTINENTAL', color: '#ffd166' },
-        { x: 800, y: 24, text: 'THE HIGH TABLE MNL', color: '#ff6a00' },
-        { x: 1250, y: 24, text: 'NO BUSINESS HERE', color: '#ff3355' }
+        { x: 350, y: 24, text: 'CONTINENTAL', color: '#ffcb47' },
+        { x: 800, y: 24, text: 'THE HIGH TABLE MNL', color: '#ff1e56' },
+        { x: 1250, y: 24, text: 'NO BUSINESS HERE', color: '#1ef2a6' }
       ]
     },
     obstacles: [
-      // Grand gold marble pillars
       { x: 360, y: 310, w: 86, h: 86, type: 'pillar', label: '' },
       { x: 1154, y: 310, w: 86, h: 86, type: 'pillar', label: '' },
       { x: 360, y: 740, w: 86, h: 86, type: 'pillar', label: '' },
       { x: 1154, y: 740, w: 86, h: 86, type: 'pillar', label: '' },
-      // Glass display cases
       { x: 700, y: 280, w: 200, h: 26, type: 'glass', hp: 65 },
       { x: 700, y: 830, w: 200, h: 26, type: 'glass', hp: 65 }
     ],

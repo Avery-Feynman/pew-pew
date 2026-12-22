@@ -64,7 +64,7 @@ const el = {
   tbtnTakedown: document.getElementById('tbtn-takedown'),
   tbtnTakedownLabel: document.getElementById('tbtn-takedown-label'),
   tbtnReload: document.getElementById('tbtn-reload'),
-  tbtnThrow: document.getElementById('tbtn-throw'),
+  tbtnPutok: document.getElementById('tbtn-putok'),
   btnTouchToggle: document.getElementById('btn-touch-toggle'),
   btnMusic: document.getElementById('btn-music'),
   btnSfx: document.getElementById('btn-sfx'),
@@ -121,7 +121,7 @@ const state = {
   mouse: { x: 0, y: 0, down: false, rmb: false, active: false },
   touch: {
     moveId: null, moveStartX: 0, moveStartY: 0, moveX: 0, moveY: 0,
-    aimId: null, aimStartX: 0, aimStartY: 0, aimX: 0, aimY: 0, firing: false, tapTime: 0
+    aimId: null, aimStartX: 0, aimStartY: 0, aimX: 0, aimY: 0, firing: false, putokHeld: false, tapTime: 0
   },
   player: null,
   enemies: [],
@@ -226,6 +226,9 @@ function startGame(mode = 'story') {
   state.bulletTime = false;
   state.bulletTimeToggle = false;
   state.hitstop = 0;
+  state.touch.firing = false;
+  state.touch.putokHeld = false;
+  state.mouse.down = false;
 
   el.screenTitle.classList.add('hidden');
   el.screenPause.classList.add('hidden');
@@ -425,7 +428,7 @@ function tryShoot() {
   inv.mag--;
   p.fireCooldown = w.fireRate;
   p.recoil = Math.min(18, p.recoil + w.recoil);
-  p.muzzleFlash = 0.065;
+  p.muzzleFlash = 0.11;
   addCameraShake(w.shake);
   sound.playShot(w.id);
   if (navigator.vibrate) navigator.vibrate(w.id === 'shotgun' ? 24 : 10);
@@ -438,8 +441,8 @@ function tryShoot() {
   const sideOffset = w.dual ? p.lastShotSide * 11 : 4;
   const perpX = -Math.sin(p.angle) * sideOffset;
   const perpY = Math.cos(p.angle) * sideOffset;
-  const mx = p.x + Math.cos(p.angle) * 28 + perpX;
-  const my = p.y + Math.sin(p.angle) * 28 + perpY;
+  const mx = p.x + Math.cos(p.angle) * 30 + perpX;
+  const my = p.y + Math.sin(p.angle) * 30 + perpY;
 
   for (let i = 0; i < w.pellets; i++) {
     const spread = (Math.random() - 0.5) * w.spread;
@@ -454,32 +457,42 @@ function tryShoot() {
       damage: w.damage * (isCrit ? w.critMul : 1) * (superCrit ? 1.35 : 1),
       isCrit,
       fromPlayer: true,
-      color: superCrit ? '#ffd166' : w.color,
+      color: superCrit ? '#ffcb47' : w.color,
       tracerLen: w.tracerLen,
       pierce: w.pierce,
       knockback: w.knockback,
       isDart: !!w.isDart,
       isPencil: !!w.isPencil,
       incendiary: !!w.incendiary,
-      life: 1.5,
+      life: 1.8,
       hitIds: new Set()
     });
   }
 
-  // Eject brass shell casing onto the Manila street!
+  // Visible flying brass casing & smoke puff!
   if (!w.isDart && !w.isPencil) {
     const ejectA = p.angle + (Math.PI / 2) * p.lastShotSide + (Math.random() - 0.5) * 0.5;
+    state.particles.push({
+      x: p.x + Math.cos(ejectA) * 12,
+      y: p.y + Math.sin(ejectA) * 12,
+      vx: Math.cos(ejectA) * (110 + Math.random() * 60),
+      vy: Math.sin(ejectA) * (110 + Math.random() * 60),
+      size: 3.2,
+      color: '#ffcb47',
+      life: 0.25,
+      maxLife: 0.25
+    });
     addDecal({
       type: 'shell',
-      x: p.x + Math.cos(ejectA) * (14 + Math.random() * 14),
-      y: p.y + Math.sin(ejectA) * (14 + Math.random() * 14),
+      x: p.x + Math.cos(ejectA) * (18 + Math.random() * 14),
+      y: p.y + Math.sin(ejectA) * (18 + Math.random() * 14),
       angle: Math.random() * Math.PI,
-      alpha: 0.85
+      alpha: 0.88
     });
   }
 
-  // Muzzle spark burst
-  spawnSparks(mx, my, p.angle, w.incendiary ? 10 : 5, w.color);
+  // Punchy muzzle blast sparks!
+  spawnSparks(mx, my, p.angle, w.incendiary ? 12 : 8, w.color);
 
   if (inv.mag === 0) {
     startReload();
@@ -920,41 +933,44 @@ function update(rawDt) {
   p.muzzleFlash = Math.max(0, p.muzzleFlash - rawDt);
   p.recoil = Math.max(0, p.recoil - rawDt * 42);
 
-  // 2. Player Aiming (Twin-Stick Touch Aim with Smart Assist OR Desktop Mouse!)
-  if (state.touch.aimId !== null && Math.hypot(state.touch.aimX, state.touch.aimY) > 0.12) {
+  // 2. Player Aiming (Twin-Stick Touch Aim, PUTOK Auto-Target, OR Desktop Mouse!)
+  if (state.touch.aimId !== null && Math.hypot(state.touch.aimX, state.touch.aimY) > 0.08) {
     let rawAngle = Math.atan2(state.touch.aimY, state.touch.aimX);
-    // Subtle magnetic aim-assist for buttery mobile twin-stick headshots!
     let bestEnemy = null;
-    let bestDiff = 0.24; // ~14 deg cone
+    let bestDiff = 0.26;
     for (const e of state.enemies) {
       const aToE = Math.atan2(e.y - p.y, e.x - p.x);
       const diff = Math.abs(angleDiff(rawAngle, aToE));
-      if (diff < bestDiff && Math.hypot(e.x - p.x, e.y - p.y) < 620) {
+      if (diff < bestDiff && Math.hypot(e.x - p.x, e.y - p.y) < 660) {
         bestDiff = diff;
         bestEnemy = e;
       }
     }
     if (bestEnemy) {
       const targetA = Math.atan2(bestEnemy.y - p.y, bestEnemy.x - p.x);
-      rawAngle = rawAngle + angleDiff(rawAngle, targetA) * 0.65;
+      rawAngle = rawAngle + angleDiff(rawAngle, targetA) * 0.68;
     }
     p.angle = rawAngle;
-  } else if (state.mouse.active && !state.touchEnabled) {
-    const worldX = state.camera.x + (state.mouse.x - state.width / 2) / state.camera.zoom;
-    const worldY = state.camera.y + (state.mouse.y - state.height / 2) / state.camera.zoom;
-    p.angle = Math.atan2(worldY - p.y, worldX - p.x);
-  } else if (mLen > 0.2) {
-    // Auto-face nearest threat or movement direction while running on mobile
-    let nearest = null, minD = 420;
+  } else if (state.touch.putokHeld || (state.touchEnabled && mLen > 0.12)) {
+    // Auto-lock onto closest threat when firing PUTOK or running on mobile!
+    let nearest = null, minD = 780;
     for (const e of state.enemies) {
       const d = Math.hypot(e.x - p.x, e.y - p.y);
       if (d < minD) { minD = d; nearest = e; }
     }
-    p.angle = nearest ? Math.atan2(nearest.y - p.y, nearest.x - p.x) : Math.atan2(my, mx);
+    if (nearest) {
+      p.angle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    } else if (mLen > 0.12) {
+      p.angle = Math.atan2(my, mx);
+    }
+  } else if (state.mouse.active) {
+    const worldX = state.camera.x + (state.mouse.x - state.width / 2) / state.camera.zoom;
+    const worldY = state.camera.y + (state.mouse.y - state.height / 2) / state.camera.zoom;
+    p.angle = Math.atan2(worldY - p.y, worldX - p.x);
   }
 
-  // Firing check
-  if (state.touch.firing || (state.mouse.down && !state.touchEnabled)) {
+  // Firing check — works from PUTOK button, Right Twin-Stick, OR Desktop Mouse Click!
+  if (state.touch.firing || state.touch.putokHeld || state.mouse.down) {
     tryShoot();
   }
 
@@ -1352,6 +1368,7 @@ function endGame(victory) {
   el.statRank.textContent = rank;
 
   if (victory) {
+    el.endEyebrow.classList.remove('hidden');
     el.endEyebrow.textContent = 'MISYON TAPOS · MAYNILA SAVED!';
     el.endTitle.textContent = 'INDAUN APPROVED!';
     el.endQuote.textContent = `"${pick(TAGALOG_LINES.victory)}"`;
@@ -1359,8 +1376,9 @@ function endGame(victory) {
     el.endImg.classList.remove('hidden');
     el.endVideo.classList.add('hidden');
   } else {
-    el.endEyebrow.textContent = 'NA-KO KA, PRE...';
-    el.endTitle.textContent = 'HAY NAKO...';
+    el.endEyebrow.textContent = '';
+    el.endEyebrow.classList.add('hidden');
+    el.endTitle.textContent = 'INYAAAA...';
     el.endQuote.textContent = `"${pick(TAGALOG_LINES.gameOver)}"`;
     el.endStamp.textContent = 'BAWI TAYO!';
     // Play uploaded Indaun-Manila-Sigh.mp4 reaction clip if decodable, else keep crisp portrait!
@@ -1575,7 +1593,7 @@ function endMovePointer(ev) {
 el.moveZone.addEventListener('pointerup', endMovePointer);
 el.moveZone.addEventListener('pointercancel', endMovePointer);
 
-// Right Half: Twin-Stick Aim + Auto-Fire (drag to aim & shoot, quick-tap for crisp shot!)
+// Right Half: Twin-Stick Aim + Auto-Fire (instant shot on tap/press + continuous fire when dragging!)
 el.aimZone.addEventListener('pointerdown', (ev) => {
   if (state.screen !== 'playing' || !state.touchEnabled) return;
   if (state.touch.aimId !== null) return;
@@ -1586,12 +1604,19 @@ el.aimZone.addEventListener('pointerdown', (ev) => {
   state.touch.aimStartY = ev.clientY;
   state.touch.aimX = 0;
   state.touch.aimY = 0;
+  state.touch.firing = true;
   state.touch.tapTime = performance.now();
   el.aimBase.style.left = `${ev.clientX}px`;
   el.aimBase.style.top = `${ev.clientY}px`;
-  el.aimBase.classList.remove('hidden', 'firing');
+  el.aimBase.classList.remove('hidden');
+  el.aimBase.classList.add('firing');
   el.aimHint.classList.add('active-hide');
   el.aimNub.style.transform = 'translate(0px, 0px)';
+  // Aim toward tap point on canvas if tapped without dragging!
+  const worldX = state.camera.x + (ev.clientX - state.width / 2) / state.camera.zoom;
+  const worldY = state.camera.y + (ev.clientY - state.height / 2) / state.camera.zoom;
+  state.player.angle = Math.atan2(worldY - state.player.y, worldX - state.player.x);
+  tryShoot();
 });
 
 el.aimZone.addEventListener('pointermove', (ev) => {
@@ -1607,16 +1632,12 @@ el.aimZone.addEventListener('pointermove', (ev) => {
   state.touch.aimX = cx / STICK_MAX_R;
   state.touch.aimY = cy / STICK_MAX_R;
   el.aimNub.style.transform = `translate(${cx}px, ${cy}px)`;
-  const shouldFire = dist > STICK_MAX_R * 0.2;
-  state.touch.firing = shouldFire;
-  el.aimBase.classList.toggle('firing', shouldFire);
+  state.touch.firing = true;
+  el.aimBase.classList.add('firing');
 });
 
 function endAimPointer(ev) {
   if (ev.pointerId !== state.touch.aimId) return;
-  if (!state.touch.firing && performance.now() - state.touch.tapTime < 240) {
-    tryShoot();
-  }
   state.touch.aimId = null;
   state.touch.aimX = 0;
   state.touch.aimY = 0;
@@ -1647,7 +1668,32 @@ bindActionBtn(el.tbtnFocus, () => toggleBulletTime());
 bindActionBtn(el.tbtnDodge, () => triggerDodge());
 bindActionBtn(el.tbtnTakedown, () => triggerGunFuOrPickup());
 bindActionBtn(el.tbtnReload, () => startReload());
-bindActionBtn(el.tbtnThrow, () => triggerGunThrow());
+
+// BIG PRIMARY PUTOK (HOLD TO CONTINUOUSLY FIRE!)
+el.tbtnPutok.addEventListener('pointerdown', (ev) => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (state.screen !== 'playing') return;
+  try { el.tbtnPutok.setPointerCapture(ev.pointerId); } catch {}
+  el.tbtnPutok.classList.add('pressed');
+  state.touch.putokHeld = true;
+  // Auto-snap to nearest enemy immediately so first shot hits!
+  let nearest = null, minD = 780;
+  for (const e of state.enemies) {
+    const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
+    if (d < minD) { minD = d; nearest = e; }
+  }
+  if (nearest) {
+    state.player.angle = Math.atan2(nearest.y - state.player.y, nearest.x - state.player.x);
+  }
+  tryShoot();
+});
+function releasePutok() {
+  el.tbtnPutok.classList.remove('pressed');
+  state.touch.putokHeld = false;
+}
+el.tbtnPutok.addEventListener('pointerup', releasePutok);
+el.tbtnPutok.addEventListener('pointercancel', releasePutok);
 el.reloadWrap.addEventListener('pointerdown', (ev) => {
   ev.stopPropagation();
   if (state.screen === 'playing') startReload();
@@ -1690,8 +1736,14 @@ canvas.addEventListener('mousemove', (ev) => {
 });
 
 canvas.addEventListener('mousedown', (ev) => {
-  if (state.screen !== 'playing' || state.touchEnabled) return;
-  if (ev.button === 0) { state.mouse.down = true; tryShoot(); }
+  if (state.screen !== 'playing') return;
+  if (ev.button === 0) {
+    state.mouse.down = true;
+    const worldX = state.camera.x + (ev.clientX - state.width / 2) / state.camera.zoom;
+    const worldY = state.camera.y + (ev.clientY - state.height / 2) / state.camera.zoom;
+    state.player.angle = Math.atan2(worldY - state.player.y, worldX - state.player.x);
+    tryShoot();
+  }
   if (ev.button === 2) { state.mouse.rmb = true; toggleBulletTime(true); }
 });
 

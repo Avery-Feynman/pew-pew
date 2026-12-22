@@ -2,7 +2,7 @@
 
 export const TAGALOG_LINES = {
   stageStart: [
-    "Hay nako... trabaho na naman.",
+    "Inyaaaa... trabaho na naman.",
     "Kape muna sana ako eh. Sige na nga, PEW PEW!",
     "Huwag niyo galawin ang headphones ko!",
     "Basta may dart sa noo, walang sablay 'to.",
@@ -93,7 +93,7 @@ export const TAGALOG_LINES = {
     "INDAUN: Walang personalan, boss. PEW PEW!"
   ],
   gameOver: [
-    "Hay nako... kailangan ko muna ng matapang na kape.",
+    "Inyaaaa... kailangan ko muna ng matapang na kape.",
     "Bawi tayo, pre! Nag-init pa lang ako eh!",
     "Tsk, nadulas yung sneakers ko sa ulan!"
   ],
