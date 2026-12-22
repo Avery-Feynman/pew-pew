@@ -113,6 +113,37 @@ export const TAGALOG_LINES = {
     "Dapat nag-leave na lang ako ngayon!",
     "TAKBO! Ubos na tayo!",
     "Huy! Ang sakit ng dart na 'yon!"
+  ],
+  tambayCheer: [
+    "UY! SI INDAUN 'YAN OH! PICTURAN MO!",
+    "ANG LUPET MO, BOSS INDAUN!!",
+    "Sabi ko na action star 'yan eh!",
+    "IDOL!! PA-SELFIE MAMAYA!"
+  ],
+  tambayPanic: [
+    "TABI! MAY PUTUKAN SA KANTO!",
+    "Hala, yung kwek-kwek ko natapon!",
+    "DAPA! DAPA! MAY BARILAN!",
+    "Teka yung tsinelas ko naiwan!"
+  ],
+  snatcherRun: [
+    "AKIN NA 'YANG PHONE MO!!",
+    "TAKBO! AY, SI INDAUN PALA 'YAN!!",
+    "HABOL KUNG KAYA MO, PRE!!",
+    "SNATCHER COMING THROUGH!"
+  ],
+  snatcherCaught: [
+    "Huli ka, snatcher! Balik mo 'yang cellphone!",
+    "Bawal mandukot sa kanto ko, pre!",
+    "SNATCHER BURADO! Indaun Approved justice!"
+  ],
+  petDog: [
+    "Good boy, Bantay! +Pokus!",
+    "John Wick rule: bawal galawin si Bantay!"
+  ],
+  petCat: [
+    "Swswswswsw! Ingat ka, Muning!",
+    "Chill lang, Ming! Tapusin ko lang 'to."
   ]
 };
 

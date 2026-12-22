@@ -126,6 +126,8 @@ const state = {
   },
   player: null,
   enemies: [],
+  npcs: [],
+  snatcherTimer: 8,
   bullets: [],
   pickups: [],
   decals: [],
@@ -276,6 +278,8 @@ function loadStage(index, freshPlayer = false) {
   state.stage = cloneStage(def);
   state.waveIndex = 0;
   state.enemies = [];
+  state.npcs = [];
+  state.snatcherTimer = state.stage.id === 1 ? 7 : 13;
   state.bullets = [];
   state.pickups = [];
   state.decals = [];
@@ -309,6 +313,7 @@ function loadStage(index, freshPlayer = false) {
     2.6
   );
   sayLine('INDAUN', pick(TAGALOG_LINES.stageStart), false, true);
+  spawnStreetLife(state.stage);
   spawnCurrentWave();
   renderWeaponSlots();
   updateHUD();
@@ -1065,7 +1070,10 @@ function update(rawDt) {
     if (remove) state.thrownGuns.splice(i, 1);
   }
 
-  // 5. Update Enemies & Boss AI
+  // 5. Update Living Manila Street Life (Aspins, Puspins, Tambays, Random Snatchers!)
+  updateStreetNPCs(dt);
+
+  // 5.5 Update Enemies & Boss AI
   updateEnemies(dt);
 
   // 6. Update Bullets
@@ -1149,6 +1157,275 @@ function update(rawDt) {
   }
 
   updateHUD();
+}
+
+// ==================== LIVING MANILA STREET NPCs (ASPINS, PUSPINS, TAMBAYS, SNATCHERS) ====================
+function spawnStreetLife(stage) {
+  const { id, width: w, height: h } = stage;
+  const isOutdoor = id === 1 || id === 3;
+  const dogCount = id === 1 ? 3 : id === 3 ? 1 : 1;
+  const catCount = id === 1 ? 3 : id === 3 ? 2 : 1;
+  const tambayCount = id === 1 ? 4 : isOutdoor ? 2 : 2;
+
+  const dogPalettes = [
+    { coat: '#c68642', spot: '#6b3e1b', earColor: '#5c3317' },
+    { coat: '#d4a373', spot: '#f7f2e7', earColor: '#8b5e34' },
+    { coat: '#8d5524', spot: '#2c1810', earColor: '#2c1810' }
+  ];
+  const catPalettes = [
+    { coat: '#ff8c32', stripe: '#b84a00' },
+    { coat: '#f7f2e7', stripe: '#27272a' },
+    { coat: '#d4a373', stripe: '#5c3d2e' }
+  ];
+  const sandoColors = ['#f7f2e7', '#ef4444', '#3b82f6', '#facc15', '#a3e635'];
+
+  // Spawn Aspin Street Dogs (trotting near sidewalks & jeepneys)
+  for (let i = 0; i < dogCount; i++) {
+    const pal = dogPalettes[i % dogPalettes.length];
+    const x = 160 + Math.random() * (w - 320);
+    const y = i % 2 === 0 ? 95 + Math.random() * 80 : h - 140 + Math.random() * 60;
+    state.npcs.push({
+      kind: 'aspin',
+      x, y,
+      radius: 14,
+      angle: Math.random() * Math.PI * 2,
+      targetAngle: Math.random() * Math.PI * 2,
+      speed: 78 + Math.random() * 26,
+      moveTimer: 1 + Math.random() * 2.5,
+      pauseTimer: 0,
+      stepPhase: Math.random() * 6,
+      petCooldown: 0,
+      excited: false,
+      seed: Math.random() * 20,
+      ...pal
+    });
+  }
+
+  // Spawn Puspin Street Cats (prowling curbs, sari-sari & crosswalks)
+  for (let i = 0; i < catCount; i++) {
+    const pal = catPalettes[i % catPalettes.length];
+    const x = 140 + Math.random() * (w - 280);
+    const y = i % 2 === 0 ? 78 + Math.random() * 50 : h - 105 + Math.random() * 45;
+    state.npcs.push({
+      kind: 'puspin',
+      x, y,
+      radius: 11,
+      angle: Math.random() * Math.PI * 2,
+      targetAngle: Math.random() * Math.PI * 2,
+      speed: 92 + Math.random() * 35,
+      moveTimer: 0.8 + Math.random() * 2,
+      pauseTimer: 0.5 + Math.random() * 1.5,
+      stepPhase: Math.random() * 6,
+      petCooldown: 0,
+      seed: Math.random() * 20,
+      ...pal
+    });
+  }
+
+  // Spawn Manila Tambays chilling along sidewalks / outside sari-sari!
+  for (let i = 0; i < tambayCount; i++) {
+    const topSide = i % 2 === 0;
+    const x = 180 + (i * ((w - 360) / Math.max(1, tambayCount - 1))) + (Math.random() - 0.5) * 60;
+    const y = topSide ? 42 : h - 36;
+    state.npcs.push({
+      kind: 'tambay',
+      x: Math.max(90, Math.min(w - 90, x)),
+      y,
+      homeY: y,
+      radius: 16,
+      angle: topSide ? Math.PI / 2 : -Math.PI / 2,
+      shirt: sandoColors[i % sandoColors.length],
+      stepPhase: Math.random() * 6,
+      panicking: false,
+      panicDir: Math.random() < 0.5 ? -1 : 1,
+      panicTimer: 0,
+      talkCooldown: 3 + Math.random() * 6
+    });
+  }
+}
+
+function spawnRandomSnatcher() {
+  const { width: w, height: h } = state.stage;
+  const fromLeft = Math.random() < 0.5;
+  const laneY = 175 + Math.random() * (h - 350);
+  const snatcher = {
+    kind: 'snatcher',
+    x: fromLeft ? 32 : w - 32,
+    y: laneY,
+    dir: fromLeft ? 1 : -1,
+    angle: fromLeft ? 0 : Math.PI,
+    radius: 18,
+    speed: 255,
+    hp: 40,
+    hurtFlash: 0,
+    stepPhase: 0,
+    zigTimer: 0.6
+  };
+  state.npcs.push(snatcher);
+  addBubble(snatcher.x + snatcher.dir * 45, snatcher.y - 34, pick(TAGALOG_LINES.snatcherRun), false);
+  sound.playDodge();
+}
+
+function hitSnatcher(n, dmg) {
+  n.hp -= dmg;
+  n.hurtFlash = 0.1;
+  sound.playHit(true);
+  spawnSparks(n.x, n.y, Math.random() * Math.PI * 2, 10, '#facc15');
+  addFloatText(n.x, n.y - 26, `${Math.round(dmg)}`, '#facc15', false);
+
+  if (n.hp <= 0) {
+    const idx = state.npcs.indexOf(n);
+    if (idx >= 0) state.npcs.splice(idx, 1);
+    state.score += 500;
+    sound.playKill(8);
+    addCameraShake(9);
+    spawnRing(n.x, n.y, '#facc15', 58);
+    addFloatText(n.x, n.y - 40, 'SNATCHER HULI! +500!', '#facc15', true);
+    sayLine('INDAUN', pick(TAGALOG_LINES.snatcherCaught), false, true);
+    pulsePortrait('hyped', 'HULI!');
+    // Guaranteed street justice reward: Kape medkit or random weapon!
+    if (state.player.hp < 80) {
+      spawnMedkit(n.x, n.y);
+    } else {
+      spawnWeaponPickup(n.x, n.y, pick(['shotgun', 'smg', 'dart', 'pencil']));
+    }
+    updateHUD();
+  }
+}
+
+function updateStreetNPCs(dt) {
+  const p = state.player;
+  const { width: w, height: h, id } = state.stage;
+
+  // Periodic random Snatcher dash-by (more frequent on outdoor stages!)
+  state.snatcherTimer -= dt;
+  const hasSnatcher = state.npcs.some(n => n.kind === 'snatcher');
+  if (state.snatcherTimer <= 0 && !hasSnatcher && state.enemies.length > 0) {
+    spawnRandomSnatcher();
+    state.snatcherTimer = id === 1 ? (14 + Math.random() * 8) : (20 + Math.random() * 10);
+  }
+
+  for (let i = state.npcs.length - 1; i >= 0; i--) {
+    const n = state.npcs[i];
+
+    // 1. ASPIN DOGS & PUSPIN CATS (Wholesome, 100% bullet-safe!)
+    if (n.kind === 'aspin' || n.kind === 'puspin') {
+      n.petCooldown = Math.max(0, n.petCooldown - dt);
+      const distP = Math.hypot(p.x - n.x, p.y - n.y);
+      n.excited = distP < 120;
+
+      // John Wick wholesome morale bonus when walking close to Bantay / Muning!
+      if (distP < 64 && n.petCooldown <= 0) {
+        n.petCooldown = 14;
+        p.focus = Math.min(p.maxFocus, p.focus + 10);
+        addBubble(n.x, n.y - 22, n.kind === 'aspin' ? 'AW! AW! 🐾' : 'MEOW~ 🐾', false);
+        addFloatText(n.x, n.y - 32, '+10 POKUS!', '#a3e635', false);
+        if (Math.random() < 0.7) {
+          sayLine('INDAUN', pick(n.kind === 'aspin' ? TAGALOG_LINES.petDog : TAGALOG_LINES.petCat), false, false);
+        }
+      }
+
+      // Scatter safely away if gunfire passes close!
+      let scared = false;
+      for (const b of state.bullets) {
+        if (Math.hypot(b.x - n.x, b.y - n.y) < 85) {
+          n.targetAngle = Math.atan2(n.y - b.y, n.x - b.x);
+          n.pauseTimer = 0;
+          n.moveTimer = 1.0;
+          scared = true;
+          break;
+        }
+      }
+
+      if (n.pauseTimer > 0) {
+        n.pauseTimer -= dt;
+      } else {
+        n.moveTimer -= dt;
+        if (n.moveTimer <= 0) {
+          n.targetAngle = Math.random() * Math.PI * 2;
+          n.moveTimer = 1.4 + Math.random() * 2.4;
+          n.pauseTimer = Math.random() < 0.45 ? 0.8 + Math.random() * 1.4 : 0;
+        }
+        n.angle += angleDiff(n.angle, n.targetAngle) * Math.min(1, dt * 6);
+        const spd = n.speed * (scared ? 1.85 : 1.0);
+        moveWithCollisions(n, Math.cos(n.angle) * spd * dt, Math.sin(n.angle) * spd * dt);
+        n.stepPhase += dt * (scared ? 18 : 11);
+      }
+      continue;
+    }
+
+    // 2. MANILA TAMBAYS (Sidewalk spectators — cheer Indaun or panic-jog on gunfire!)
+    if (n.kind === 'tambay') {
+      n.talkCooldown = Math.max(0, n.talkCooldown - dt);
+      let danger = false;
+      for (const b of state.bullets) {
+        if (Math.hypot(b.x - n.x, b.y - n.y) < 120) {
+          danger = true;
+          n.panicDir = n.x > b.x ? 1 : -1;
+          break;
+        }
+      }
+      if (danger) {
+        n.panicking = true;
+        n.panicTimer = 1.8;
+        if (n.talkCooldown <= 0) {
+          n.talkCooldown = 6 + Math.random() * 5;
+          addBubble(n.x, n.y - 26, pick(TAGALOG_LINES.tambayPanic), false);
+        }
+      }
+
+      if (n.panicTimer > 0) {
+        n.panicTimer -= dt;
+        n.x = Math.max(70, Math.min(w - 70, n.x + n.panicDir * 135 * dt));
+        n.angle = n.panicDir > 0 ? 0 : Math.PI;
+        n.stepPhase += dt * 14;
+        if (n.x <= 75 || n.x >= w - 75) n.panicDir *= -1;
+      } else {
+        n.panicking = false;
+        // Watch Indaun in awe!
+        n.angle = Math.atan2(p.y - n.y, p.x - n.x);
+        if (n.talkCooldown <= 0 && state.combo >= 2) {
+          n.talkCooldown = 9 + Math.random() * 6;
+          addBubble(n.x, n.y - 26, pick(TAGALOG_LINES.tambayCheer), false);
+        }
+      }
+      continue;
+    }
+
+    // 3. RANDOM STREET SNATCHER (Dashes across the street — shoot for +500 & loot!)
+    if (n.kind === 'snatcher') {
+      n.hurtFlash = Math.max(0, n.hurtFlash - dt);
+      n.zigTimer -= dt;
+      if (n.zigTimer <= 0) {
+        n.zigTimer = 0.45 + Math.random() * 0.4;
+        n.zigY = (Math.random() - 0.5) * 140;
+      }
+      const vx = n.dir * n.speed;
+      const vy = n.zigY || 0;
+      n.angle = Math.atan2(vy, vx);
+      const nextX = n.x + vx * dt;
+      const nextY = Math.max(85, Math.min(h - 85, n.y + vy * dt));
+      if (!collidesObstacle(nextX, nextY, n.radius)) {
+        n.x = nextX;
+        n.y = nextY;
+      } else {
+        n.y = Math.max(85, Math.min(h - 85, n.y + (n.y < h / 2 ? 120 : -120) * dt));
+        n.x += vx * 0.5 * dt;
+      }
+      n.stepPhase += dt * 20;
+
+      // Sprinting dust puff
+      if (Math.random() < 0.25) {
+        state.particles.push({ x: n.x, y: n.y + 8, vx: -vx * 0.2, vy: (Math.random() - 0.5) * 20, size: 3.5, color: '#f7f2e7', life: 0.25, maxLife: 0.25 });
+      }
+
+      // Escaped off the far edge of the street!
+      if ((n.dir > 0 && n.x > w - 18) || (n.dir < 0 && n.x < 18)) {
+        addFloatText(Math.max(80, Math.min(w - 80, n.x)), n.y - 24, 'NAKALUSOT ANG SNATCHER!', '#fb7185', false);
+        state.npcs.splice(i, 1);
+      }
+    }
+  }
 }
 
 function updateEnemies(dt) {
@@ -1339,6 +1616,18 @@ function updateBullets(dt) {
           if (b.pierce > 0) {
             b.pierce--;
           } else {
+            consumed = true;
+            break;
+          }
+        }
+      }
+      // Also allow busting fleeing Snatchers for +500 bonus & loot! (Dogs, cats & tambays stay 100% safe!)
+      if (!consumed) {
+        for (const n of [...state.npcs]) {
+          if (n.kind !== 'snatcher' || b.hitIds.has(n)) continue;
+          if (Math.hypot(b.x - n.x, b.y - n.y) < 24) {
+            b.hitIds.add(n);
+            hitSnatcher(n, b.damage);
             consumed = true;
             break;
           }

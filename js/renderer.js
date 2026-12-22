@@ -2,7 +2,7 @@
 import { getFloorPattern } from './textures.js';
 
 export function renderGame(ctx, state, width, height) {
-  const { stage, camera, player, enemies, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
+  const { stage, camera, player, enemies, npcs, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
 
   const dpr = state.dpr || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -37,6 +37,11 @@ export function renderGame(ctx, state, width, height) {
     ctx.globalAlpha = g.alpha * 0.42;
     drawIndaun(ctx, g.x, g.y, g.angle, g.weaponId, 0, true, time, false, g.stepPhase);
     ctx.restore();
+  }
+
+  // 6.5 Living Manila Street Life (Aspins, Puspins, Tambays & Fleeing Snatchers!)
+  if (npcs && npcs.length) {
+    drawStreetNPCs(ctx, npcs, time);
   }
 
   // 7. Syndicate Enemies & Boss Don Carlo
@@ -1097,6 +1102,302 @@ function drawLasers(ctx, state) {
       ctx.restore();
     }
   }
+}
+
+// ==================== LIVING MANILA STREET NPCs ====================
+function drawStreetNPCs(ctx, npcs, time) {
+  for (const n of npcs) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+
+    if (n.kind === 'aspin') {
+      drawAspinDog(ctx, n, time);
+    } else if (n.kind === 'puspin') {
+      drawPuspinCat(ctx, n, time);
+    } else if (n.kind === 'tambay') {
+      drawTambay(ctx, n, time);
+    } else if (n.kind === 'snatcher') {
+      drawSnatcher(ctx, n, time);
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawAspinDog(ctx, n, time) {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 15, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(n.angle);
+
+  // Wagging curved tail!
+  const wag = Math.sin(time * (n.excited ? 22 : 10) + n.seed) * 0.55;
+  ctx.save();
+  ctx.translate(-12, 0);
+  ctx.rotate(wag);
+  ctx.strokeStyle = n.coat;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-8, -4, -12, 1);
+  ctx.stroke();
+  ctx.restore();
+
+  // Animated trotting paws
+  const trot = Math.sin(n.stepPhase) * 4;
+  ctx.fillStyle = '#f7f2e7';
+  ctx.beginPath();
+  ctx.arc(6 + trot, -7, 3, 0, Math.PI * 2);
+  ctx.arc(6 - trot, 7, 3, 0, Math.PI * 2);
+  ctx.arc(-6 - trot, -7, 3, 0, Math.PI * 2);
+  ctx.arc(-6 + trot, 7, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dog torso + spotted Aspin patch
+  ctx.fillStyle = n.coat;
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (n.spot) {
+    ctx.fillStyle = n.spot;
+    ctx.beginPath();
+    ctx.ellipse(-3, 2.5, 5.5, 3.8, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Head + Snout + Floppy Ears + Black Nose
+  ctx.fillStyle = n.coat;
+  ctx.beginPath();
+  ctx.arc(11, 0, 7.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Floppy Aspin ears
+  ctx.fillStyle = n.earColor;
+  ctx.beginPath();
+  ctx.ellipse(9, -7.5, 4.5, 2.8, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(9, 7.5, 4.5, 2.8, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Muzzle & wet black nose
+  ctx.fillStyle = '#f5deb3';
+  ctx.beginPath();
+  ctx.ellipse(17, 0, 4.5, 3.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#12151f';
+  ctx.beginPath();
+  ctx.arc(20.5, 0, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red street collar
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(6, -6);
+  ctx.lineTo(6, 6);
+  ctx.stroke();
+}
+
+function drawPuspinCat(ctx, n, time) {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 11, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(n.angle);
+
+  // Sinuous twitching cat tail
+  const flick = Math.sin(time * 9 + n.seed) * 5;
+  ctx.strokeStyle = n.coat;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-9, 0);
+  ctx.bezierCurveTo(-15, flick, -19, -flick, -22, flick * 0.6);
+  ctx.stroke();
+
+  // Sleek cat body
+  ctx.fillStyle = n.coat;
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 10, 6.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tabby stripes / calico patches
+  ctx.strokeStyle = n.stripe;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, -5); ctx.lineTo(-4, 5);
+  ctx.moveTo(1, -5);  ctx.lineTo(1, 5);
+  ctx.stroke();
+
+  // Cat head + pointed triangular ears!
+  ctx.fillStyle = n.coat;
+  ctx.beginPath();
+  ctx.arc(9, 0, 5.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = n.coat;
+  ctx.beginPath();
+  ctx.moveTo(7, -4); ctx.lineTo(5, -9.5); ctx.lineTo(11, -5.5); ctx.closePath();
+  ctx.moveTo(7, 4);  ctx.lineTo(5, 9.5);  ctx.lineTo(11, 5.5);  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny pink nose
+  ctx.fillStyle = '#fb7185';
+  ctx.beginPath();
+  ctx.arc(14.5, 0, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawTambay(ctx, n, time) {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 17, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.rotate(n.angle);
+  if (n.panicking) {
+    ctx.scale(0.92, 0.92);
+  }
+
+  // Flip-flops (tsinelas!) stepping
+  const stride = Math.sin(n.stepPhase) * 5;
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-3 + stride, -9, 9, 4.5);
+  ctx.fillRect(-3 - stride, 4.5, 9, 4.5);
+
+  // Sando (Pinoy sleeveless tank top) shoulders + tanned arms
+  ctx.fillStyle = '#d29368';
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sando fabric torso
+  ctx.fillStyle = n.shirt;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 12, 12.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Iced drink / kape cup in hand if chilling!
+  if (!n.panicking) {
+    ctx.fillStyle = '#f7f2e7';
+    ctx.strokeStyle = '#12151f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(12, 11, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff5a1f';
+    ctx.beginPath();
+    ctx.arc(12, 11, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Head + messy black hair
+  ctx.fillStyle = '#d29368';
+  ctx.beginPath();
+  ctx.arc(1, 0, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath();
+  ctx.arc(-1.5, 0, 8.8, Math.PI * 0.45, Math.PI * 1.55);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSnatcher(ctx, n, time) {
+  // Flashing golden bounty target ring!
+  ctx.strokeStyle = Math.sin(time * 16) > 0 ? '#facc15' : '#ff5a1f';
+  ctx.lineWidth = 2.8;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 17, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.rotate(n.angle);
+
+  // Fast sprinting sneakers
+  const stride = Math.sin(n.stepPhase) * 8;
+  ctx.fillStyle = '#a3e635';
+  ctx.fillRect(-4 + stride, -9, 10, 5);
+  ctx.fillRect(-4 - stride, 4, 10, 5);
+
+  // Dark street hoodie + neon sling bag
+  ctx.fillStyle = n.hurtFlash > 0 ? '#ffffff' : '#18181b';
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 14, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing stolen smartphone clutched in hand!
+  ctx.fillStyle = '#38bdf8';
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(11, 6, 6, 10);
+  ctx.strokeRect(11, 6, 6, 10);
+
+  // Head + Backwards Baseball Cap!
+  ctx.fillStyle = '#c98e6b';
+  ctx.beginPath();
+  ctx.arc(2, 0, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#f43f5e';
+  ctx.beginPath();
+  ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Backwards cap brim pointing behind!
+  ctx.fillStyle = '#12151f';
+  ctx.fillRect(-14, -5, 6, 10);
+  ctx.restore();
+
+  // Floating "SNATCHER! +500" Bounty Pill!
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 2;
+  roundRect(ctx, -44, -38, 88, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#12151f';
+  ctx.font = '700 9.5px Chakra Petch, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SNATCHER +500', 0, -30);
 }
 
 // ==================== HERO SPRITE: INDAUN ====================
