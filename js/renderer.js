@@ -3,6 +3,8 @@
 export function renderGame(ctx, state, width, height) {
   const { stage, camera, player, enemies, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
 
+  const dpr = state.dpr || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.save();
   ctx.fillStyle = '#1b2434';
   ctx.fillRect(0, 0, width, height);
