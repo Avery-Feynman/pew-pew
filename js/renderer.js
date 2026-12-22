@@ -4,7 +4,7 @@ export function renderGame(ctx, state, width, height) {
   const { stage, camera, player, enemies, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
 
   ctx.save();
-  ctx.fillStyle = '#0d0a0e';
+  ctx.fillStyle = '#1b2434';
   ctx.fillRect(0, 0, width, height);
 
   // Camera transform with zoom (smart mobile framing) & screen shake
@@ -201,8 +201,8 @@ function drawArenaFloor(ctx, stage, time, bulletTime) {
     }
   }
 
-  // Arena perimeter neon walls
-  ctx.strokeStyle = bulletTime ? '#1ef2a6' : theme.accent;
+  // Arena perimeter bold street-pop border
+  ctx.strokeStyle = bulletTime ? '#3b82f6' : theme.accent;
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, w - 6, h - 6);
 
@@ -272,38 +272,39 @@ function drawObstacles(ctx, obstacles, time) {
     ctx.fillRect(o.x + 8, o.y + 10, o.w, o.h);
 
     if (o.type === 'jeepney') {
-      // Iconic stylized Crimson & Gold Manila Jeepney cover!
+      // Iconic Cobalt & Tangerine Manila Street-Pop Jeepney!
       const g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
-      g.addColorStop(0, '#3a1423');
-      g.addColorStop(0.5, '#541a2d');
-      g.addColorStop(1, '#260d18');
+      g.addColorStop(0, '#1d4ed8');
+      g.addColorStop(0.55, '#2563eb');
+      g.addColorStop(1, '#1e3a8a');
       ctx.fillStyle = g;
       roundRect(ctx, o.x, o.y, o.w, o.h, 12);
       ctx.fill();
-      ctx.strokeStyle = '#ffcb47';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#12151f';
+      ctx.lineWidth = 3.5;
       ctx.stroke();
-      ctx.fillStyle = '#1ef2a6';
-      ctx.globalAlpha = 0.34;
-      ctx.fillRect(o.x + 16, o.y + 10, 32, o.h - 20);
+      // Bold tangerine racing stripe & windshield
+      ctx.fillStyle = '#ff5a1f';
+      ctx.fillRect(o.x + 54, o.y + 8, o.w - 66, 10);
+      ctx.fillRect(o.x + 54, o.y + o.h - 18, o.w - 66, 10);
+      ctx.fillStyle = '#f7f2e7';
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(o.x + 14, o.y + 10, 30, o.h - 20);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffcb47';
-      ctx.shadowColor = '#ffcb47';
-      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#facc15';
       ctx.fillRect(o.x - 2, o.y + 12, 6, 14);
       ctx.fillRect(o.x - 2, o.y + o.h - 26, 6, 14);
-      ctx.shadowBlur = 0;
       if (o.label) {
-        ctx.fillStyle = '#ffcb47';
+        ctx.fillStyle = '#f7f2e7';
         ctx.font = '700 12px Chakra Petch, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(o.label, o.x + o.w / 2 + 12, o.y + o.h / 2 + 4);
+        ctx.fillText(o.label, o.x + o.w / 2 + 14, o.y + o.h / 2 + 4);
       }
     } else if (o.type === 'glass') {
-      // Breakable VIP Jade Glass partition!
-      ctx.fillStyle = 'rgba(30, 242, 166, 0.2)';
+      // Breakable bright sky-blue architectural glass!
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.34)';
       ctx.fillRect(o.x, o.y, o.w, o.h);
-      ctx.strokeStyle = '#7affcf';
+      ctx.strokeStyle = '#f7f2e7';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(o.x, o.y, o.w, o.h);
       // Cracks if damaged
@@ -942,9 +943,9 @@ function drawSpeechBubbles(ctx, bubbles) {
     const bx = b.x - bw / 2;
     const by = b.y - bh - 12;
 
-    ctx.fillStyle = b.isPlayer ? 'rgba(14, 15, 26, 0.92)' : 'rgba(32, 10, 22, 0.9)';
-    ctx.strokeStyle = b.isPlayer ? '#ff9a2e' : '#ff2a85';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = b.isPlayer ? '#f7f2e7' : '#ffe4e6';
+    ctx.strokeStyle = '#12151f';
+    ctx.lineWidth = 2.5;
     roundRect(ctx, bx, by, bw, bh, 10);
     ctx.fill();
     ctx.stroke();
@@ -957,7 +958,7 @@ function drawSpeechBubbles(ctx, bubbles) {
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#12151f';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(b.text, b.x, by + bh / 2 + 1);

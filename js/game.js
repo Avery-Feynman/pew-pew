@@ -121,7 +121,7 @@ const state = {
   mouse: { x: 0, y: 0, down: false, rmb: false, active: false },
   touch: {
     moveId: null, moveStartX: 0, moveStartY: 0, moveX: 0, moveY: 0,
-    aimId: null, aimStartX: 0, aimStartY: 0, aimX: 0, aimY: 0, firing: false, putokHeld: false, tapTime: 0
+    aimId: null, aimStartX: 0, aimStartY: 0, aimX: 0, aimY: 0, firing: false, putokId: null, putokHeld: false, tapTime: 0
   },
   player: null,
   enemies: [],
@@ -182,23 +182,50 @@ function cloneStage(stageDef) {
   };
 }
 
-// ==================== RESIZE & RESPONSIVE CAMERA ====================
+// ==================== RESIZE, VISUAL VIEWPORT & ANTI-ZOOM LOCK ====================
 function handleResize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  state.width = window.innerWidth;
-  state.height = window.innerHeight;
+  const vv = window.visualViewport;
+  state.width = Math.round(vv ? vv.width : window.innerWidth);
+  state.height = Math.round(vv ? vv.height : window.innerHeight);
   canvas.width = Math.floor(state.width * dpr);
   canvas.height = Math.floor(state.height * dpr);
+  canvas.style.width = `${state.width}px`;
+  canvas.style.height = `${state.height}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Mobile-first zoom: keep clear tactical visibility on narrow portrait & wide landscape
+  // Mobile-first tactical zoom: wide, clear arena view on portrait & landscape phones!
   const minDim = Math.min(state.width, state.height);
-  if (minDim < 500) state.camera.zoom = 0.72;
-  else if (minDim < 740) state.camera.zoom = 0.86;
-  else state.camera.zoom = 1.0;
+  if (minDim < 500) state.camera.zoom = 0.56;
+  else if (minDim < 740) state.camera.zoom = 0.68;
+  else state.camera.zoom = 0.92;
 }
 window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleResize);
+  window.visualViewport.addEventListener('scroll', () => window.scrollTo(0, 0));
+}
 handleResize();
+
+// Hard-block iOS Safari / Android Chrome pinch-zoom & double-tap-zoom during gameplay!
+['gesturestart', 'gesturechange', 'gestureend'].forEach(evt => {
+  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+});
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (state.screen === 'playing' || e.touches.length > 1) {
+    e.preventDefault();
+  }
+}, { passive: false });
+let lastTouchEndTs = 0;
+document.addEventListener('touchend', (e) => {
+  const now = performance.now();
+  if (state.screen === 'playing' && now - lastTouchEndTs < 320 && !e.target.closest('.icon-btn')) {
+    e.preventDefault();
+  }
+  lastTouchEndTs = now;
+}, { passive: false });
 
 function syncTouchModeUI() {
   el.touchLayer.classList.toggle('hidden-touch', !state.touchEnabled);
@@ -209,6 +236,7 @@ syncTouchModeUI();
 
 // ==================== GAME FLOW ====================
 function startGame(mode = 'story') {
+  resetAllInputs();
   sound.init();
   sound.startMusic();
   state.mode = mode;
@@ -1078,12 +1106,24 @@ function update(rawDt) {
     if (state.bannerTimer <= 0) el.centerBanner.classList.add('hidden');
   }
 
-  // 9. Camera Smooth Follow + Look-Ahead + Shake Decay
-  const lookAhead = 52;
+  // 9. Camera Smooth Follow + Subtle Look-Ahead + Bounds Clamp + Shake Decay
+  const lookAhead = state.touchEnabled ? 34 : 52;
   const targetCamX = p.x + Math.cos(p.angle) * lookAhead;
   const targetCamY = p.y + Math.sin(p.angle) * lookAhead;
   state.camera.x += (targetCamX - state.camera.x) * Math.min(1, rawDt * 7.5);
   state.camera.y += (targetCamY - state.camera.y) * Math.min(1, rawDt * 7.5);
+  const halfViewW = (state.width / state.camera.zoom) * 0.42;
+  const halfViewH = (state.height / state.camera.zoom) * 0.42;
+  if (state.stage.width > halfViewW * 2) {
+    state.camera.x = Math.max(halfViewW - 60, Math.min(state.stage.width - halfViewW + 60, state.camera.x));
+  } else {
+    state.camera.x = state.stage.width / 2;
+  }
+  if (state.stage.height > halfViewH * 2) {
+    state.camera.y = Math.max(halfViewH - 60, Math.min(state.stage.height - halfViewH + 60, state.camera.y));
+  } else {
+    state.camera.y = state.stage.height / 2;
+  }
   state.camera.shake = Math.max(0, state.camera.shake - rawDt * 42);
   state.camera.shakeX = (Math.random() - 0.5) * state.camera.shake * 2;
   state.camera.shakeY = (Math.random() - 0.5) * state.camera.shake * 2;
@@ -1345,6 +1385,7 @@ function advanceWave() {
 }
 
 function endGame(victory) {
+  resetAllInputs();
   state.screen = 'end';
   state.bulletTime = false;
   state.bulletTimeToggle = false;
@@ -1547,12 +1588,51 @@ function angleDiff(a, b) {
   return d;
 }
 
-// ==================== MOBILE MULTI-TOUCH TWIN-STICK INPUT (POINTER EVENTS) ====================
+// ==================== MOBILE MULTI-TOUCH TWIN-STICK INPUT (5-LAYER ANTI-STUCK FAILSAFE) ====================
 const STICK_MAX_R = 46;
+
+function resetMoveStick() {
+  state.touch.moveId = null;
+  state.touch.moveX = 0;
+  state.touch.moveY = 0;
+  el.moveBase.classList.add('hidden');
+  el.moveHint.classList.remove('active-hide');
+  el.moveNub.style.transform = 'translate(0px, 0px)';
+}
+
+function resetAimStick() {
+  state.touch.aimId = null;
+  state.touch.aimX = 0;
+  state.touch.aimY = 0;
+  state.touch.firing = false;
+  el.aimBase.classList.add('hidden');
+  el.aimBase.classList.remove('firing');
+  el.aimHint.classList.remove('active-hide');
+  el.aimNub.style.transform = 'translate(0px, 0px)';
+}
+
+function resetPutokBtn() {
+  state.touch.putokId = null;
+  state.touch.putokHeld = false;
+  el.tbtnPutok.classList.remove('pressed');
+}
+
+function resetTouchInputs() {
+  resetMoveStick();
+  resetAimStick();
+  resetPutokBtn();
+  document.querySelectorAll('.touch-btn.pressed').forEach(b => b.classList.remove('pressed'));
+}
+
+function resetAllInputs() {
+  resetTouchInputs();
+  state.mouse.down = false;
+  state.mouse.rmb = false;
+  for (const k of Object.keys(state.keys)) state.keys[k] = false;
+}
 
 el.moveZone.addEventListener('pointerdown', (ev) => {
   if (state.screen !== 'playing' || !state.touchEnabled) return;
-  if (state.touch.moveId !== null) return;
   ev.preventDefault();
   try { el.moveZone.setPointerCapture(ev.pointerId); } catch {}
   state.touch.moveId = ev.pointerId;
@@ -1567,7 +1647,7 @@ el.moveZone.addEventListener('pointerdown', (ev) => {
   el.moveNub.style.transform = 'translate(0px, 0px)';
 });
 
-el.moveZone.addEventListener('pointermove', (ev) => {
+function handleMovePointerMove(ev) {
   if (ev.pointerId !== state.touch.moveId) return;
   ev.preventDefault();
   const dx = ev.clientX - state.touch.moveStartX;
@@ -1580,23 +1660,21 @@ el.moveZone.addEventListener('pointermove', (ev) => {
   state.touch.moveX = cx / STICK_MAX_R;
   state.touch.moveY = cy / STICK_MAX_R;
   el.moveNub.style.transform = `translate(${cx}px, ${cy}px)`;
-});
+}
 
 function endMovePointer(ev) {
   if (ev.pointerId !== state.touch.moveId) return;
-  state.touch.moveId = null;
-  state.touch.moveX = 0;
-  state.touch.moveY = 0;
-  el.moveBase.classList.add('hidden');
-  el.moveHint.classList.remove('active-hide');
+  resetMoveStick();
 }
-el.moveZone.addEventListener('pointerup', endMovePointer);
-el.moveZone.addEventListener('pointercancel', endMovePointer);
 
-// Right Half: Twin-Stick Aim + Auto-Fire (instant shot on tap/press + continuous fire when dragging!)
+window.addEventListener('pointermove', handleMovePointerMove, { passive: false });
+window.addEventListener('pointerup', endMovePointer);
+window.addEventListener('pointercancel', endMovePointer);
+el.moveZone.addEventListener('lostpointercapture', endMovePointer);
+
+// Right Half: Twin-Stick Aim + Auto-Fire
 el.aimZone.addEventListener('pointerdown', (ev) => {
   if (state.screen !== 'playing' || !state.touchEnabled) return;
-  if (state.touch.aimId !== null) return;
   ev.preventDefault();
   try { el.aimZone.setPointerCapture(ev.pointerId); } catch {}
   state.touch.aimId = ev.pointerId;
@@ -1612,14 +1690,13 @@ el.aimZone.addEventListener('pointerdown', (ev) => {
   el.aimBase.classList.add('firing');
   el.aimHint.classList.add('active-hide');
   el.aimNub.style.transform = 'translate(0px, 0px)';
-  // Aim toward tap point on canvas if tapped without dragging!
   const worldX = state.camera.x + (ev.clientX - state.width / 2) / state.camera.zoom;
   const worldY = state.camera.y + (ev.clientY - state.height / 2) / state.camera.zoom;
   state.player.angle = Math.atan2(worldY - state.player.y, worldX - state.player.x);
   tryShoot();
 });
 
-el.aimZone.addEventListener('pointermove', (ev) => {
+function handleAimPointerMove(ev) {
   if (ev.pointerId !== state.touch.aimId) return;
   ev.preventDefault();
   const dx = ev.clientX - state.touch.aimStartX;
@@ -1634,22 +1711,19 @@ el.aimZone.addEventListener('pointermove', (ev) => {
   el.aimNub.style.transform = `translate(${cx}px, ${cy}px)`;
   state.touch.firing = true;
   el.aimBase.classList.add('firing');
-});
+}
 
 function endAimPointer(ev) {
   if (ev.pointerId !== state.touch.aimId) return;
-  state.touch.aimId = null;
-  state.touch.aimX = 0;
-  state.touch.aimY = 0;
-  state.touch.firing = false;
-  el.aimBase.classList.add('hidden');
-  el.aimBase.classList.remove('firing');
-  el.aimHint.classList.remove('active-hide');
+  resetAimStick();
 }
-el.aimZone.addEventListener('pointerup', endAimPointer);
-el.aimZone.addEventListener('pointercancel', endAimPointer);
 
-// Ergonomic Touch Action Buttons (pointerdown works instantaneously on both touch & click!)
+window.addEventListener('pointermove', handleAimPointerMove, { passive: false });
+window.addEventListener('pointerup', endAimPointer);
+window.addEventListener('pointercancel', endAimPointer);
+el.aimZone.addEventListener('lostpointercapture', endAimPointer);
+
+// Ergonomic Touch Action Buttons
 function bindActionBtn(button, fn) {
   button.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
@@ -1675,9 +1749,9 @@ el.tbtnPutok.addEventListener('pointerdown', (ev) => {
   ev.stopPropagation();
   if (state.screen !== 'playing') return;
   try { el.tbtnPutok.setPointerCapture(ev.pointerId); } catch {}
+  state.touch.putokId = ev.pointerId;
   el.tbtnPutok.classList.add('pressed');
   state.touch.putokHeld = true;
-  // Auto-snap to nearest enemy immediately so first shot hits!
   let nearest = null, minD = 780;
   for (const e of state.enemies) {
     const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
@@ -1688,12 +1762,26 @@ el.tbtnPutok.addEventListener('pointerdown', (ev) => {
   }
   tryShoot();
 });
-function releasePutok() {
-  el.tbtnPutok.classList.remove('pressed');
-  state.touch.putokHeld = false;
+function releasePutok(ev) {
+  if (ev && state.touch.putokId !== null && ev.pointerId !== state.touch.putokId) return;
+  resetPutokBtn();
 }
-el.tbtnPutok.addEventListener('pointerup', releasePutok);
-el.tbtnPutok.addEventListener('pointercancel', releasePutok);
+window.addEventListener('pointerup', releasePutok);
+window.addEventListener('pointercancel', releasePutok);
+el.tbtnPutok.addEventListener('lostpointercapture', resetPutokBtn);
+
+// Zero-touches & visibility failsafes: GUARANTEES sticks can NEVER stay stuck!
+function checkZeroTouches(ev) {
+  if (ev.touches && ev.touches.length === 0) {
+    resetTouchInputs();
+  }
+}
+window.addEventListener('touchend', checkZeroTouches, { passive: true });
+window.addEventListener('touchcancel', checkZeroTouches, { passive: true });
+window.addEventListener('blur', resetAllInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetAllInputs();
+});
 el.reloadWrap.addEventListener('pointerdown', (ev) => {
   ev.stopPropagation();
   if (state.screen === 'playing') startReload();
@@ -1756,16 +1844,19 @@ canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
 
 // ==================== UI BUTTON WIRING ====================
 function pauseGame() {
+  resetAllInputs();
   state.screen = 'paused';
   el.screenPause.classList.remove('hidden');
 }
 
 function resumeGame() {
+  resetAllInputs();
   state.screen = 'playing';
   el.screenPause.classList.add('hidden');
 }
 
 function backToMenu() {
+  resetAllInputs();
   state.screen = 'title';
   state.bulletTime = false;
   state.bulletTimeToggle = false;

@@ -1,35 +1,35 @@
-// Handcrafted Manila Sunset Noir Stages for PEW PEW!
+// Handcrafted Manila Street-Pop Stages for PEW PEW!
 
 export const STAGES = [
   {
     id: 1,
     short: 'S1 · BINONDO',
-    name: 'ESKINITANG NEON',
-    subtitle: 'BINONDO RAIN ALLEY · 11:45 PM',
+    name: 'ESKINITANG BINONDO',
+    subtitle: 'BINONDO TWILIGHT ALLEY · 6:45 PM',
     quote: '"Kape muna sana ako eh. Sige na nga, PEW PEW!"',
-    width: 1500,
-    height: 1100,
+    width: 1420,
+    height: 1040,
     theme: {
-      floorA: '#151018',
-      floorB: '#1d141f',
-      grid: 'rgba(255, 203, 71, 0.06)',
-      accent: '#ffcb47',
-      accent2: '#ff1e56',
+      floorA: '#232e42',
+      floorB: '#2b3850',
+      grid: 'rgba(247, 242, 231, 0.08)',
+      accent: '#ff5a1f',
+      accent2: '#facc15',
       rain: true,
       clubPulse: false,
       neonSigns: [
-        { x: 260, y: 24, text: 'PARES OVERLOAD 24/7', color: '#ffcb47' },
-        { x: 750, y: 24, text: 'PEW PEW ARCADE', color: '#ff1e56' },
-        { x: 1220, y: 24, text: 'KWEK-KWEK NIGHTS', color: '#1ef2a6' }
+        { x: 260, y: 24, text: 'PARES OVERLOAD 24/7', color: '#facc15' },
+        { x: 710, y: 24, text: 'PEW PEW ARCADE', color: '#ff5a1f' },
+        { x: 1160, y: 24, text: 'KWEK-KWEK EXPRESS', color: '#a3e635' }
       ]
     },
     obstacles: [
-      { x: 250, y: 260, w: 190, h: 86, type: 'jeepney', label: 'MANILA EXPRESS' },
-      { x: 1050, y: 240, w: 170, h: 82, type: 'crate', label: 'SARI-SARI' },
-      { x: 670, y: 470, w: 160, h: 32, type: 'glass', hp: 55 },
-      { x: 670, y: 610, w: 160, h: 32, type: 'glass', hp: 55 },
-      { x: 290, y: 740, w: 150, h: 80, type: 'crate', label: 'CARGO' },
-      { x: 1040, y: 730, w: 175, h: 84, type: 'jeepney', label: 'QUIAPO - DIVISORIA' }
+      { x: 230, y: 240, w: 185, h: 84, type: 'jeepney', label: 'MANILA EXPRESS' },
+      { x: 990, y: 230, w: 165, h: 80, type: 'crate', label: 'SARI-SARI' },
+      { x: 630, y: 440, w: 160, h: 30, type: 'glass', hp: 55 },
+      { x: 630, y: 580, w: 160, h: 30, type: 'glass', hp: 55 },
+      { x: 260, y: 700, w: 148, h: 78, type: 'crate', label: 'CARGO' },
+      { x: 980, y: 690, w: 175, h: 82, type: 'jeepney', label: 'QUIAPO - DIVISORIA' }
     ],
     waves: [
       { enemies: [{ type: 'thug', count: 5 }, { type: 'rusher', count: 2 }] },
@@ -40,32 +40,32 @@ export const STAGES = [
     id: 2,
     short: 'S2 · CLUB MNL',
     name: 'CLUB MANILA',
-    subtitle: 'VELVET CRIMSON VIP LOUNGE · 1:15 AM',
+    subtitle: 'ELECTRIC COBALT VIP LOUNGE · 1:15 AM',
     quote: '"Huwag niyo galawin ang headphones ko!"',
-    width: 1560,
-    height: 1120,
+    width: 1460,
+    height: 1060,
     theme: {
-      floorA: '#1c0c16',
-      floorB: '#28101c',
-      grid: 'rgba(255, 30, 86, 0.09)',
-      accent: '#ff1e56',
-      accent2: '#ffcb47',
+      floorA: '#231f42',
+      floorB: '#2f2957',
+      grid: 'rgba(250, 204, 21, 0.08)',
+      accent: '#3b82f6',
+      accent2: '#f43f5e',
       rain: false,
       clubPulse: true,
       neonSigns: [
-        { x: 300, y: 24, text: 'VELVET VIP', color: '#ff1e56' },
-        { x: 780, y: 24, text: 'CLUB MANILA', color: '#ffcb47' },
-        { x: 1260, y: 24, text: 'DJ INDAUN LIVE', color: '#1ef2a6' }
+        { x: 290, y: 24, text: 'COBALT VIP', color: '#38bdf8' },
+        { x: 730, y: 24, text: 'CLUB MANILA', color: '#facc15' },
+        { x: 1170, y: 24, text: 'DJ INDAUN LIVE', color: '#a3e635' }
       ]
     },
     obstacles: [
-      { x: 470, y: 310, w: 190, h: 24, type: 'glass', hp: 45 },
-      { x: 900, y: 310, w: 190, h: 24, type: 'glass', hp: 45 },
-      { x: 470, y: 770, w: 190, h: 24, type: 'glass', hp: 45 },
-      { x: 900, y: 770, w: 190, h: 24, type: 'glass', hp: 45 },
-      { x: 210, y: 470, w: 72, h: 190, type: 'bar', label: 'BAR' },
-      { x: 1270, y: 470, w: 72, h: 190, type: 'bar', label: 'VIP' },
-      { x: 725, y: 505, w: 110, h: 110, type: 'pillar', label: 'DJ' }
+      { x: 430, y: 290, w: 185, h: 24, type: 'glass', hp: 45 },
+      { x: 845, y: 290, w: 185, h: 24, type: 'glass', hp: 45 },
+      { x: 430, y: 730, w: 185, h: 24, type: 'glass', hp: 45 },
+      { x: 845, y: 730, w: 185, h: 24, type: 'glass', hp: 45 },
+      { x: 195, y: 440, w: 70, h: 185, type: 'bar', label: 'BAR' },
+      { x: 1195, y: 440, w: 70, h: 185, type: 'bar', label: 'VIP' },
+      { x: 675, y: 475, w: 110, h: 110, type: 'pillar', label: 'DJ' }
     ],
     waves: [
       { enemies: [{ type: 'thug', count: 4 }, { type: 'smg', count: 3 }, { type: 'rusher', count: 3 }], drop: 'smg' },
@@ -78,29 +78,29 @@ export const STAGES = [
     name: 'ROOFTOP HELIPAD',
     subtitle: 'BGC SKYLINE TOWER · 2:40 AM',
     quote: '"Basta may dart sa noo, walang sablay \'to."',
-    width: 1540,
-    height: 1100,
+    width: 1460,
+    height: 1040,
     theme: {
-      floorA: '#121514',
-      floorB: '#181e1c',
-      grid: 'rgba(30, 242, 166, 0.065)',
-      accent: '#1ef2a6',
-      accent2: '#ffcb47',
+      floorA: '#2a333f',
+      floorB: '#35404f',
+      grid: 'rgba(247, 242, 231, 0.08)',
+      accent: '#a3e635',
+      accent2: '#facc15',
       rain: true,
       helipad: true,
       neonSigns: [
-        { x: 320, y: 24, text: 'HELIPAD 01', color: '#ffcb47' },
-        { x: 770, y: 24, text: 'BGC SKYLINE', color: '#1ef2a6' },
-        { x: 1210, y: 24, text: 'CAUTION WIND', color: '#ff1e56' }
+        { x: 300, y: 24, text: 'HELIPAD 01', color: '#facc15' },
+        { x: 730, y: 24, text: 'BGC SKYLINE', color: '#f7f2e7' },
+        { x: 1160, y: 24, text: 'CAUTION WIND', color: '#ff5a1f' }
       ]
     },
     obstacles: [
-      { x: 260, y: 250, w: 150, h: 95, type: 'crate', label: 'HVAC-01' },
-      { x: 1130, y: 250, w: 150, h: 95, type: 'crate', label: 'HVAC-02' },
-      { x: 260, y: 745, w: 150, h: 95, type: 'crate', label: 'POWER' },
-      { x: 1130, y: 745, w: 150, h: 95, type: 'crate', label: 'COMMS' },
-      { x: 560, y: 420, w: 28, h: 260, type: 'glass', hp: 55 },
-      { x: 952, y: 420, w: 28, h: 260, type: 'glass', hp: 55 }
+      { x: 240, y: 230, w: 150, h: 92, type: 'crate', label: 'HVAC-01' },
+      { x: 1070, y: 230, w: 150, h: 92, type: 'crate', label: 'HVAC-02' },
+      { x: 240, y: 700, w: 150, h: 92, type: 'crate', label: 'POWER' },
+      { x: 1070, y: 700, w: 150, h: 92, type: 'crate', label: 'COMMS' },
+      { x: 520, y: 390, w: 28, h: 250, type: 'glass', hp: 55 },
+      { x: 912, y: 390, w: 28, h: 250, type: 'glass', hp: 55 }
     ],
     waves: [
       { enemies: [{ type: 'smg', count: 4 }, { type: 'sniper', count: 3 }, { type: 'rusher', count: 4 }], drop: 'pencil' },
@@ -113,29 +113,29 @@ export const STAGES = [
     name: 'CONTINENTAL MAYNILA',
     subtitle: 'GRAND MARBLE LOBBY · FINAL SHOWDOWN',
     quote: '"Walang personalan, bossing. PEW PEW!"',
-    width: 1600,
-    height: 1140,
+    width: 1520,
+    height: 1080,
     theme: {
-      floorA: '#171110',
-      floorB: '#211714',
-      grid: 'rgba(255, 203, 71, 0.085)',
-      accent: '#ffcb47',
-      accent2: '#ff1e56',
+      floorA: '#2e2a28',
+      floorB: '#3a3430',
+      grid: 'rgba(250, 204, 21, 0.1)',
+      accent: '#facc15',
+      accent2: '#f43f5e',
       rain: false,
       marble: true,
       neonSigns: [
-        { x: 350, y: 24, text: 'CONTINENTAL', color: '#ffcb47' },
-        { x: 800, y: 24, text: 'THE HIGH TABLE MNL', color: '#ff1e56' },
-        { x: 1250, y: 24, text: 'NO BUSINESS HERE', color: '#1ef2a6' }
+        { x: 330, y: 24, text: 'CONTINENTAL', color: '#facc15' },
+        { x: 760, y: 24, text: 'THE HIGH TABLE MNL', color: '#f7f2e7' },
+        { x: 1190, y: 24, text: 'NO BUSINESS HERE', color: '#ff5a1f' }
       ]
     },
     obstacles: [
-      { x: 360, y: 310, w: 86, h: 86, type: 'pillar', label: '' },
-      { x: 1154, y: 310, w: 86, h: 86, type: 'pillar', label: '' },
-      { x: 360, y: 740, w: 86, h: 86, type: 'pillar', label: '' },
-      { x: 1154, y: 740, w: 86, h: 86, type: 'pillar', label: '' },
-      { x: 700, y: 280, w: 200, h: 26, type: 'glass', hp: 65 },
-      { x: 700, y: 830, w: 200, h: 26, type: 'glass', hp: 65 }
+      { x: 340, y: 290, w: 84, h: 84, type: 'pillar', label: '' },
+      { x: 1096, y: 290, w: 84, h: 84, type: 'pillar', label: '' },
+      { x: 340, y: 700, w: 84, h: 84, type: 'pillar', label: '' },
+      { x: 1096, y: 700, w: 84, h: 84, type: 'pillar', label: '' },
+      { x: 660, y: 260, w: 200, h: 26, type: 'glass', hp: 65 },
+      { x: 660, y: 790, w: 200, h: 26, type: 'glass', hp: 65 }
     ],
     waves: [
       { enemies: [{ type: 'heavy', count: 2 }, { type: 'smg', count: 4 }, { type: 'sniper', count: 2 }, { type: 'rusher', count: 3 }], drop: 'shotgun' },
