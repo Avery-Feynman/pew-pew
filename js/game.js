@@ -359,8 +359,8 @@ function startGame(mode = 'story', cp = null) {
   el.endVideo.pause();
   el.endVideo.preload = 'auto'; // fetch the game-over clip only once someone actually plays
 
-  loadStage(state.stageIndex, true, cp);
   sound.playVoice('PEW PEW!', true);
+  loadStage(state.stageIndex, true, cp);
 }
 
 function loadStage(index, freshPlayer = false, cp = null) {
@@ -810,7 +810,7 @@ function triggerGunFuOrPickup() {
     p.hp = Math.min(p.maxHp, p.hp + 15);
     p.focus = Math.min(p.maxFocus, p.focus + 30);
     state.takedowns++;
-    sayLine('INDAUN', pick(TAGALOG_LINES.takedown), false, true);
+    sayLine('INDAUN', e.type === 'boss' ? 'RAAAH!' : pick(TAGALOG_LINES.takedown), false, true);
     pulsePortrait('hyped', 'GUN-FU');
     updateHUD();
     return;
@@ -1978,6 +1978,7 @@ function endGame(victory) {
     el.endTitle.textContent = 'INDAUN APPROVED!';
     el.endQuote.textContent = `"${pick(TAGALOG_LINES.victory)}"`;
     el.endStamp.textContent = 'INDAUN APPROVED ✓';
+    sound.playVoice('INDAUN APPROVED!! WALANG MAKAKAPIGIL!', true);
     el.endImg.classList.remove('hidden');
     el.endVideo.classList.add('hidden');
   } else {

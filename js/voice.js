@@ -2,7 +2,10 @@
 // To add a clip: put the file in assets/voice/ and list its id in VOICE_READY.
 // Anything not listed simply stays silent, so the game works with zero, some or all clips.
 
-export const VOICE_READY = [];
+export const VOICE_READY = [
+  'pewpew', 'inyaaa', 'inya', 'kape', 'personalan', 'sapul', 'tulog', 'pogi', 'pokus',
+  'aray', 'araymaikli', 'ubos', 'approved', 'bantay', 'babayaga', 'raah'
+];
 
 // Exact on-screen Tagalog line -> clip id (assets/voice/<id>.mp3)
 export const VOICE_BY_LINE = {
@@ -12,7 +15,12 @@ export const VOICE_BY_LINE = {
   "Walang personalan, trabaho lang.": 'personalan',
   "SAPUL SA NOO, PRE!": 'sapul',
   "TULOG KA MUNA! Gun-Fu style!": 'tulog',
-  "SALO MO 'TO!!": 'salo',
+  "Haha, POGI!": 'pogi',
+  "Inyaaaa!": 'inya',
+  "ARAY!": 'araymaikli',
+  "RAAAH!": 'raah',
+  "INDAUN APPROVED!! WALANG MAKAKAPIGIL!": 'approved',
+  "Upgrade! Indaun Approved!": 'approved',
   "POKUS MODE! Walang kukurap!": 'pokus',
   "Aray! Bagong hoodie pa naman 'to!": 'aray',
   "UBOS KAYO!! Indaun Approved!": 'ubos',

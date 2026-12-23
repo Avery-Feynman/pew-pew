@@ -11,7 +11,7 @@ A mobile-first, neon-noir **John Wick-style** top-down action shooter starring *
 - **Stage Twists**: exploding kwek-kwek carts (Binondo), brownouts (Club Manila), wind gusts that bend bullets (BGC rooftop).
 - **Checkpoints**: story deaths restart the current stage; the title screen offers *Ituloy* from the last stage reached.
 - **Score Card**: share an image of the run from the end screen.
-- **Voice Lines**: put `<id>.mp3` in `assets/voice/` and list the id in `js/voice.js`.
+- **Voice Lines**: Indaun's clips live in `assets/voice/`; `js/voice.js` maps each on-screen line to its clip.
 
 ## Run Locally
 ```bash

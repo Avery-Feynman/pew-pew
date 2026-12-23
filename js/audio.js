@@ -16,6 +16,9 @@ class SoundEngine {
     this.bulletTimeAmount = 0;
     this.noiseBuffer = null;
     this.voices = {};
+    this.voiceData = {};
+    this.voiceLast = {};
+    this.voiceWaiting = null;
     this.voiceSource = null;
   }
 
@@ -54,29 +57,52 @@ class SoundEngine {
   }
 
   // ---------- Indaun's recorded voice ----------
-  loadVoices() {
+  // Download quietly once the page is up; decoding has to wait for the first tap
+  prefetchVoices() {
     for (const id of VOICE_READY) {
-      fetch(voiceUrl(id))
-        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-        .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no)))
-        .then(buf => { this.voices[id] = buf; })
-        .catch(() => { /* a missing clip just stays silent */ });
+      this.voiceData[id] = fetch(voiceUrl(id))
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => null); // a missing clip just stays silent
     }
   }
 
-  // Plays the clip that belongs to an on-screen line. Never talks over itself unless forced.
-  playVoice(line, force = false) {
-    const buf = this.voices[VOICE_BY_LINE[line]];
-    if (!buf || !this.sfxEnabled || !this.ctx) return;
-    if (this.voiceSource) {
-      if (!force) return;
-      this.voiceSource.stop();
+  loadVoices() {
+    if (!Object.keys(this.voiceData).length) this.prefetchVoices();
+    for (const id of VOICE_READY) {
+      this.voiceData[id]
+        .then(data => data && new Promise((ok, no) => this.ctx.decodeAudioData(data, ok, no)))
+        .then(buf => {
+          if (!buf) return;
+          this.voices[id] = buf;
+          const w = this.voiceWaiting;
+          if (w && VOICE_BY_LINE[w.line] === id) {
+            this.voiceWaiting = null;
+            if (performance.now() - w.at < 900) this.playVoice(w.line, true);
+          }
+        })
+        .catch(() => {});
     }
+  }
+
+  // Plays the clip that belongs to an on-screen line. Never talks over itself unless forced,
+  // and never repeats the same clip within a few seconds.
+  playVoice(line, force = false) {
+    const id = VOICE_BY_LINE[line];
+    if (!id || !this.sfxEnabled || !this.ctx) return;
+    const at = performance.now();
+    const buf = this.voices[id];
+    if (!buf) {
+      if (force || !this.voiceWaiting) this.voiceWaiting = { line, at };
+      return;
+    }
+    if (!force && (this.voiceSource || at - (this.voiceLast[id] || -1e9) < 9000)) return;
+    if (this.voiceSource) this.voiceSource.stop();
+    this.voiceLast[id] = at;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = this.bulletTimeAmount ? 0.82 : 1;
     const g = this.ctx.createGain();
-    g.gain.value = 1.35;
+    g.gain.value = 1.25;
     src.connect(g);
     g.connect(this.sfxGain);
     src.onended = () => {
@@ -489,3 +515,4 @@ class SoundEngine {
 }
 
 export const sound = new SoundEngine();
+window.addEventListener('load', () => setTimeout(() => sound.prefetchVoices(), 300));

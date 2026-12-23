@@ -34,6 +34,7 @@ export const TAGALOG_LINES = {
     "Sipa + Pew Pew! Swabe!"
   ],
   gunThrow: [
+    "Haha, POGI!",
     "SALO MO 'TO!!",
     "Catch, pre! Libre 'yan!",
     "Ubos bala? Ihagis ang baril!"
@@ -66,6 +67,8 @@ export const TAGALOG_LINES = {
     "Huli ka sa timing, pre!"
   ],
   hurt: [
+    "ARAY!",
+    "Inyaaaa!",
     "Aray! Bagong hoodie pa naman 'to!",
     "Huy! Bawal tamaan yung beard!",
     "Tsk! Malas niyo, galit na ko!",
