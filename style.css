@@ -1207,6 +1207,7 @@ kbd {
 }
 
 .players-chip { background: var(--lime); gap: 6px; }
+.players-chip .char { color: var(--tangerine-dark); transform: rotate(-4deg); }
 
 .controls-card {
   width: min(510px, 100%);

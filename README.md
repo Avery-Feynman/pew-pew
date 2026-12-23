@@ -13,7 +13,7 @@ A mobile-first, neon-noir **John Wick-style** top-down action shooter starring *
 - **Score Card**: share an image of the run from the end screen.
 - **Voice Lines**: Indaun's clips live in `assets/voice/`; `js/voice.js` maps each on-screen line to its clip.
 
-- **Play Counter**: totals come from the Cloudflare Worker `pew-pew-counter` (source in `counter/worker.js`, D1 database `pew-pew-stats`). Only daily totals are stored, and only the live site counts.
+- **Play Counter**: totals come from the Cloudflare Worker `pew-pew-counter` (source in `counter/worker.js`, D1 database `pew-pew-stats`). Only daily totals are stored, and only the live site counts. The title screen shows a joke number ("42,069 ... CHAR!"), not these totals.
 
 ## Run Locally
 ```bash

@@ -6,7 +6,7 @@ import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { STAGES } from './stages.js';
 import { renderGame, ENEMY_COLORS } from './renderer.js';
 import { makeScoreCard, GAME_URL } from './sharecard.js';
-import { loadPlayCount, countPlay } from './counter.js';
+import { countPlay } from './counter.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -2600,7 +2600,6 @@ document.getElementById('btn-share').addEventListener('click', shareScore);
 document.getElementById('btn-share-link').addEventListener('click', copyShareLink);
 document.getElementById('btn-share-close').addEventListener('click', () => el.screenShare.classList.add('hidden'));
 refreshContinueButton();
-loadPlayCount();
 document.getElementById('btn-menu-end').addEventListener('click', backToMenu);
 bindTap(el.btnPause, () => state.screen === 'playing' ? pauseGame() : resumeGame());
 bindTap(el.btnMusic, toggleMusic);
