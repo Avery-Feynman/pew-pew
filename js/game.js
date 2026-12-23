@@ -83,9 +83,20 @@ const el = {
   statRank: document.getElementById('stat-rank')
 };
 
+// Gun-Fu pacing (seconds between takedowns)
+const TAKEDOWN_COOLDOWN = 0.8;
+const TAKEDOWN_COOLDOWN_BOSS = 1.6;
+
 const STORAGE_KEY = 'pew_pew_indaun_highscore_v1';
 let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
 el.titleHighscore.textContent = highScore.toLocaleString();
+
+function saveHighScore() {
+  if (state.score <= highScore) return;
+  highScore = state.score;
+  localStorage.setItem(STORAGE_KEY, String(highScore));
+  el.titleHighscore.textContent = highScore.toLocaleString();
+}
 
 // Detect mobile / touch-first device (still toggleable on desktop!)
 const isTouchPrimary = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 920;
@@ -101,6 +112,7 @@ const state = {
   hitstop: 0,
   bulletTime: false,
   bulletTimeToggle: false,
+  focusSpent: false, // Pokus ran dry while Shift/RMB is held; must be released before it can restart
   stageIndex: 0,
   waveIndex: 0,
   endlessWave: 1,
@@ -168,6 +180,7 @@ function createPlayer(x, y) {
     perfectCritReady: false,
     dodgeTimer: 0,
     dodgeCooldown: 0,
+    takedownCooldown: 0,
     dodgeDirX: 1,
     dodgeDirY: 0,
     invulnTimer: 0,
@@ -240,6 +253,7 @@ syncTouchModeUI();
 
 // ==================== GAME FLOW ====================
 function startGame(mode = 'story') {
+  saveHighScore(); // Restarting from pause must not lose the run's score
   resetAllInputs();
   window.scrollTo(0, 0);
   handleResize();
@@ -259,6 +273,7 @@ function startGame(mode = 'story') {
   state.endlessWave = 1;
   state.bulletTime = false;
   state.bulletTimeToggle = false;
+  state.focusSpent = false;
   state.hitstop = 0;
   state.touch.firing = false;
   state.touch.putokHeld = false;
@@ -287,6 +302,8 @@ function loadStage(index, freshPlayer = false) {
   state.floatTexts = [];
   state.bubbles = [];
   state.thrownGuns = [];
+  state.takedownTarget = null;
+  state.nearbyPickup = null;
   state.waveClearDelay = 0;
 
   const px = state.stage.width / 2;
@@ -427,21 +444,42 @@ function spawnEnemy(type) {
   });
 }
 
+// Nearest spot to (x, y) where Indaun can actually stand, so loot never lands inside a prop
+function findClearSpot(x, y, r = 20) {
+  const { width: w, height: h } = state.stage;
+  const pad = r + 10;
+  const cx = Math.max(pad, Math.min(w - pad, x));
+  const cy = Math.max(pad, Math.min(h - pad, y));
+  if (!collidesObstacle(cx, cy, r)) return { x: cx, y: cy };
+  for (let d = 10; d <= 320; d += 10) {
+    for (let k = 0; k < 16; k++) {
+      const a = Math.PI / 2 + (k / 16) * Math.PI * 2;
+      const sx = cx + Math.cos(a) * d;
+      const sy = cy + Math.sin(a) * d;
+      if (sx < pad || sy < pad || sx > w - pad || sy > h - pad) continue;
+      if (!collidesObstacle(sx, sy, r)) return { x: sx, y: sy };
+    }
+  }
+  return { x: cx, y: cy };
+}
+
 function spawnWeaponPickup(x, y, weaponId) {
   const w = WEAPONS[weaponId];
+  const spot = findClearSpot(x, y);
   state.pickups.push({
     kind: 'weapon',
     weaponId,
-    x, y,
+    x: spot.x, y: spot.y,
     label: w.short,
     subLabel: w.tag
   });
 }
 
 function spawnMedkit(x, y) {
+  const spot = findClearSpot(x, y);
   state.pickups.push({
     kind: 'medkit',
-    x, y,
+    x: spot.x, y: spot.y,
     label: '+HP',
     subLabel: 'KAPE +35'
   });
@@ -629,6 +667,25 @@ function triggerDodge() {
   }
 }
 
+// Free spot beside an enemy for a takedown dash, as close as possible to Indaun's side.
+// Returns null if the enemy is boxed in (Indaun then strikes from where he stands).
+function findTakedownSpot(p, e) {
+  const { width: w, height: h } = state.stage;
+  const reach = e.radius + 14;
+  const pad = p.radius + 10;
+  const approach = Math.atan2(p.y - e.y, p.x - e.x);
+  for (let k = 0; k <= 12; k++) {
+    for (const side of k === 0 || k === 12 ? [1] : [1, -1]) {
+      const a = approach + side * k * (Math.PI / 12);
+      const x = e.x + Math.cos(a) * reach;
+      const y = e.y + Math.sin(a) * reach;
+      if (x < pad || y < pad || x > w - pad || y > h - pad) continue;
+      if (!collidesObstacle(x, y, p.radius)) return { x, y };
+    }
+  }
+  return null;
+}
+
 function triggerGunFuOrPickup() {
   const p = state.player;
   if (!p) return;
@@ -636,9 +693,11 @@ function triggerGunFuOrPickup() {
   // Priority 1: Close-range John Wick Gun-Fu Takedown!
   if (state.takedownTarget) {
     const e = state.takedownTarget;
-    // Dash straight into the enemy!
-    p.x = e.x - Math.cos(Math.atan2(e.y - p.y, e.x - p.x)) * (e.radius + 14);
-    p.y = e.y - Math.sin(Math.atan2(e.y - p.y, e.x - p.x)) * (e.radius + 14);
+    state.takedownTarget = null; // One press = one hit; update() picks the next target
+    p.takedownCooldown = e.type === 'boss' ? TAKEDOWN_COOLDOWN_BOSS : TAKEDOWN_COOLDOWN;
+    // Dash straight into the enemy, but never into glass or a prop!
+    const spot = findTakedownSpot(p, e);
+    if (spot) { p.x = spot.x; p.y = spot.y; }
     p.invulnTimer = 0.35;
     state.hitstop = 0.065;
     addCameraShake(16);
@@ -743,6 +802,7 @@ function collectPickup(pk) {
 
 // ==================== DAMAGE, COMBOS & EFFECTS ====================
 function damageEnemy(e, dmg, isCrit = false, customLabel = null) {
+  if (!state.enemies.includes(e)) return; // Already down: no double kills or score
   e.hp -= dmg;
   e.hurtFlash = 0.09;
   sound.playHit(isCrit);
@@ -914,13 +974,17 @@ function update(rawDt) {
   }
 
   const p = state.player;
-  const wantBT = state.bulletTimeToggle || state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.mouse.rmb;
-  if (wantBT && p.focus > 2) {
+  const heldBT = !!(state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.mouse.rmb);
+  if (!heldBT) state.focusSpent = false;
+  const wantBT = state.bulletTimeToggle || (heldBT && !state.focusSpent);
+  if (wantBT) {
     state.bulletTime = true;
     p.focus = Math.max(0, p.focus - rawDt * 29);
-    if (p.focus <= 1) {
+    if (p.focus <= 2) {
+      // Ran dry: switch fully off so slow-mo can't flicker on and off as focus trickles back
       state.bulletTime = false;
       state.bulletTimeToggle = false;
+      state.focusSpent = heldBT;
       sound.playBulletTimeToggle(false);
     }
   } else {
@@ -1022,9 +1086,10 @@ function update(rawDt) {
   }
 
   // 3. Detect Closest Takedown Target & Nearby Pickup
+  p.takedownCooldown = Math.max(0, p.takedownCooldown - rawDt);
   state.takedownTarget = null;
   let minTd = 112;
-  for (const e of state.enemies) {
+  for (const e of p.takedownCooldown > 0 ? [] : state.enemies) {
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     if (d < minTd) {
       minTd = d;
@@ -1687,11 +1752,7 @@ function endGame(victory) {
   el.hud.classList.add('hidden');
   el.screenEnd.classList.remove('hidden');
 
-  if (state.score > highScore) {
-    highScore = state.score;
-    localStorage.setItem(STORAGE_KEY, String(highScore));
-    el.titleHighscore.textContent = highScore.toLocaleString();
-  }
+  saveHighScore();
 
   const rank = state.score >= 22000 ? 'S+' : state.score >= 14000 ? 'S' : state.score >= 8500 ? 'A' : state.score >= 4000 ? 'B' : 'C';
   el.statScore.textContent = state.score.toLocaleString();
@@ -2144,6 +2205,7 @@ el.reloadWrap.addEventListener('mousedown', (ev) => {
 });
 
 window.addEventListener('blur', resetAllInputs);
+window.addEventListener('pagehide', saveHighScore); // Closing the tab mid-run keeps the score too
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) resetAllInputs();
 });
@@ -2158,7 +2220,7 @@ window.addEventListener('keydown', (ev) => {
   if (state.screen !== 'playing') return;
 
   if (ev.code === 'Space') { ev.preventDefault(); triggerDodge(); }
-  if (ev.code === 'KeyE' || ev.code === 'KeyF') triggerGunFuOrPickup();
+  if ((ev.code === 'KeyE' || ev.code === 'KeyF') && !ev.repeat) triggerGunFuOrPickup();
   if (ev.code === 'KeyR') startReload();
   if (ev.code === 'KeyG') triggerGunThrow();
   if (ev.code === 'KeyQ') {
@@ -2217,6 +2279,7 @@ function resumeGame() {
 }
 
 function backToMenu() {
+  saveHighScore();
   resetAllInputs();
   state.screen = 'title';
   state.bulletTime = false;
