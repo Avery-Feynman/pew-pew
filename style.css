@@ -1199,6 +1199,15 @@ kbd {
 
 .highscore-chip strong { font-size: 16px; }
 
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 10px;
+}
+
+.players-chip { background: var(--lime); gap: 6px; }
+
 .controls-card {
   width: min(510px, 100%);
   background: #fff;
@@ -1239,6 +1248,7 @@ kbd {
   .title-hero-showcase { order: 2; }
   .title-main-col { order: 1; align-items: flex-start; }
   .title-actions { flex-direction: row; width: auto; }
+  .chip-row { justify-content: flex-start; }
   .cta-btn { align-items: flex-start; padding: 14px 22px; }
   .hero-card { width: 310px; transform: rotate(2deg); }
   .controls-title { text-align: left; }

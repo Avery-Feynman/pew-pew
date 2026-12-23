@@ -6,6 +6,7 @@ import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { STAGES } from './stages.js';
 import { renderGame, ENEMY_COLORS } from './renderer.js';
 import { makeScoreCard, GAME_URL } from './sharecard.js';
+import { loadPlayCount, countPlay } from './counter.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -325,6 +326,7 @@ function createPlayerFromCheckpoint(x, y, cp) {
 }
 
 function startGame(mode = 'story', cp = null) {
+  if (!cp || cp.stageIndex === 0) countPlay(); // a new run; retrying a later stage is not
   saveHighScore(); // Restarting from pause must not lose the run's score
   resetAllInputs();
   window.scrollTo(0, 0);
@@ -2598,6 +2600,7 @@ document.getElementById('btn-share').addEventListener('click', shareScore);
 document.getElementById('btn-share-link').addEventListener('click', copyShareLink);
 document.getElementById('btn-share-close').addEventListener('click', () => el.screenShare.classList.add('hidden'));
 refreshContinueButton();
+loadPlayCount();
 document.getElementById('btn-menu-end').addEventListener('click', backToMenu);
 bindTap(el.btnPause, () => state.screen === 'playing' ? pauseGame() : resumeGame());
 bindTap(el.btnMusic, toggleMusic);
