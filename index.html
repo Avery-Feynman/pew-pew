@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fil">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -7,6 +7,22 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>PEW PEW — Indaun: Baba Yaga ng Maynila</title>
+  <meta name="description" content="Isang tahimik na kape lang sana ang gusto ni Indaun. Ngayon, buong sindikato na ng Maynila ang kaaway niya. Libre, laro agad sa browser." />
+  <!-- Link preview (Messenger, Viber, Facebook, X). Image URL must stay absolute. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PEW PEW" />
+  <meta property="og:url" content="https://pewpew.feynmanstudio.com/" />
+  <meta property="og:title" content="PEW PEW — Kaya mo 'to, pre?" />
+  <meta property="og:description" content="Isang tahimik na kape lang sana ang gusto ni Indaun. Ngayon, buong sindikato na ng Maynila ang kaaway niya. Libre, laro agad sa browser." />
+  <meta property="og:image" content="https://pewpew.feynmanstudio.com/assets/og-card.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Si Indaun, naka-thumbs up, may dart sa noo" />
+  <meta property="og:locale" content="tl_PH" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
@@ -57,6 +73,7 @@
               <span class="wave-val" id="wave-val">KALABAN: 8</span>
             </div>
           </div>
+          <div id="hazard-pill" class="hazard-pill hidden"></div>
           <div id="boss-bar" class="boss-bar hidden">
             <div class="boss-name-row">
               <span id="boss-name">DON CARLO — ANG BOSSING</span>
@@ -141,6 +158,10 @@
         <!-- Ergonomic Right-Thumb Action Buttons (with BIG Primary PUTOK Fire Button!) -->
         <div class="touch-action-arc">
           <div class="touch-secondary-row">
+            <button class="touch-btn btn-throw" id="tbtn-throw" aria-label="Throw Gun">
+              <span class="tbtn-icon">🤾</span>
+              <span class="tbtn-label">BATO</span>
+            </button>
             <button class="touch-btn btn-focus" id="tbtn-focus" aria-label="Bullet Time">
               <span class="tbtn-icon">⚡</span>
               <span class="tbtn-label">POKUS</span>
@@ -177,6 +198,7 @@
         <span><kbd>SPACE</kbd> Iwas</span>
         <span><kbd>E</kbd> Gun-Fu</span>
         <span><kbd>R</kbd> Karga</span>
+        <span><kbd>G</kbd> Bato</span>
       </div>
     </div>
 
@@ -211,6 +233,10 @@
               Sino ba kasing nag-istorbo sa chill ni <strong>Indaun</strong>? Hawakan ang <strong>PUTOK</strong> button, gumamit ng <strong>Pokus</strong> slow-mo, gun-fu takedowns, at dart sa noo — linisin ang Maynila!
             </p>
 
+            <button id="btn-continue" class="cta-btn continue hidden">
+              <span>▶ ITULOY ANG LABAN</span>
+              <small id="continue-label">STAGE 2</small>
+            </button>
             <div class="title-actions">
               <button id="btn-play" class="cta-btn primary">
                 <span>🔥 TARA, PUTUKAN NA!</span>
@@ -236,6 +262,7 @@
                 <div><strong>💨 IWAS</strong> Invulnerable Dodge Roll</div>
                 <div><strong>👊 GUN-FU</strong> Close Finisher / Kunin Baril</div>
                 <div><strong>🔄 KARGA</strong> Active Reload (Orange Zone!)</div>
+                <div><strong>🤾 BATO</strong> Ihagis ang Baril, Hilo Kalaban</div>
               </div>
             </div>
           </div>
@@ -251,7 +278,8 @@
         <p class="modal-quote" id="pause-quote">"Teka, mag-kape muna tayo saglit."</p>
         <div class="modal-actions">
           <button id="btn-resume" class="cta-btn primary"><span>TULOY ANG LABAN!</span></button>
-          <button id="btn-restart-pause" class="cta-btn secondary"><span>ULITIN MULA SIMULA</span></button>
+          <button id="btn-stage-pause" class="cta-btn secondary"><span>ULITIN ANG STAGE</span></button>
+          <button id="btn-restart-pause" class="cta-btn ghost"><span>ULITIN MULA SIMULA</span></button>
           <button id="btn-menu-pause" class="cta-btn ghost"><span>BALIK SA MENU</span></button>
         </div>
       </div>
@@ -263,7 +291,7 @@
         <div class="end-media-col">
           <div class="end-portrait-wrap">
             <img id="end-img" src="assets/indaun-approved.jpg" alt="Indaun" />
-            <video id="end-video" class="hidden" loop muted playsinline>
+            <video id="end-video" class="hidden" loop muted playsinline preload="none">
               <source src="assets/indaun-sigh.mp4" type="video/mp4" />
             </video>
             <div class="end-stamp" id="end-stamp">INDAUN APPROVED!</div>
@@ -282,10 +310,25 @@
             <div class="stat-pill"><span>RANK</span><strong id="stat-rank">S+</strong></div>
           </div>
           <div class="modal-actions">
-            <button id="btn-retry" class="cta-btn primary"><span>🔥 PUTOKAN ULIT!</span></button>
+            <button id="btn-retry" class="cta-btn primary"><span id="retry-label">🔥 PUTOKAN ULIT!</span></button>
+            <button id="btn-share" class="cta-btn share"><span>📸 I-SHARE ANG SCORE</span></button>
+            <button id="btn-fresh" class="cta-btn ghost hidden"><span>MULA SA SIMULA</span></button>
             <button id="btn-menu-end" class="cta-btn ghost"><span>BALIK SA MENU</span></button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCORE CARD (when the phone has no share sheet) ==================== -->
+  <div id="screen-share" class="overlay-screen modal-screen hidden">
+    <div class="modal-card share-card">
+      <img id="share-img" alt="Score card ni Indaun" />
+      <p class="share-hint">Pindutin nang matagal ang larawan para i-save, o:</p>
+      <div class="modal-actions">
+        <a id="btn-share-save" class="cta-btn primary" download="pewpew-score.jpg"><span>I-SAVE</span></a>
+        <button id="btn-share-link" class="cta-btn secondary"><span id="share-link-label">KOPYAHIN ANG LINK</span></button>
+        <button id="btn-share-close" class="cta-btn ghost"><span>ISARA</span></button>
       </div>
     </div>
   </div>

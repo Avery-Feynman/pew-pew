@@ -4,7 +4,8 @@ import { sound } from './audio.js';
 import { TAGALOG_LINES, pick, getComboRank } from './lines.js';
 import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { STAGES } from './stages.js';
-import { renderGame } from './renderer.js';
+import { renderGame, ENEMY_COLORS } from './renderer.js';
+import { makeScoreCard, GAME_URL } from './sharecard.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -30,6 +31,7 @@ const el = {
   scoreVal: document.getElementById('score-val'),
   waveTitle: document.getElementById('wave-title'),
   waveVal: document.getElementById('wave-val'),
+  hazardPill: document.getElementById('hazard-pill'),
   bossBar: document.getElementById('boss-bar'),
   bossName: document.getElementById('boss-name'),
   bossHpPct: document.getElementById('boss-hp-pct'),
@@ -64,6 +66,7 @@ const el = {
   tbtnTakedown: document.getElementById('tbtn-takedown'),
   tbtnTakedownLabel: document.getElementById('tbtn-takedown-label'),
   tbtnReload: document.getElementById('tbtn-reload'),
+  tbtnThrow: document.getElementById('tbtn-throw'),
   tbtnPutok: document.getElementById('tbtn-putok'),
   btnTouchToggle: document.getElementById('btn-touch-toggle'),
   btnMusic: document.getElementById('btn-music'),
@@ -80,13 +83,29 @@ const el = {
   statCombo: document.getElementById('stat-combo'),
   statTakedowns: document.getElementById('stat-takedowns'),
   statCrits: document.getElementById('stat-crits'),
-  statRank: document.getElementById('stat-rank')
+  statRank: document.getElementById('stat-rank'),
+  btnContinue: document.getElementById('btn-continue'),
+  continueLabel: document.getElementById('continue-label'),
+  btnStagePause: document.getElementById('btn-stage-pause'),
+  btnFresh: document.getElementById('btn-fresh'),
+  retryLabel: document.getElementById('retry-label'),
+  screenShare: document.getElementById('screen-share'),
+  shareImg: document.getElementById('share-img'),
+  shareSave: document.getElementById('btn-share-save'),
+  shareLinkLabel: document.getElementById('share-link-label')
 };
 
 // Gun-Fu pacing (seconds between takedowns)
 const TAKEDOWN_COOLDOWN = 0.8;
 const TAKEDOWN_COOLDOWN_BOSS = 1.6;
 
+// Gun throwing
+const THROW_COOLDOWN = 2.4;
+
+// Score needed for S+, S, A, B. A full story clear lands around 105k-140k.
+const RANK_SCORES = { story: [130000, 100000, 60000, 25000], endless: [300000, 180000, 90000, 35000] };
+
+const CHECKPOINT_KEY = 'pew_pew_checkpoint_v1';
 const STORAGE_KEY = 'pew_pew_indaun_highscore_v1';
 let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
 el.titleHighscore.textContent = highScore.toLocaleString();
@@ -129,6 +148,9 @@ const state = {
   bannerTimer: 0,
   takedownTarget: null,
   nearbyPickup: null,
+  checkpoint: null, // story progress at the start of the current stage
+  hazard: { phase: 'idle', timer: 0, dir: 1, dark: 0, wind: 0 }, // brownout / wind
+  victory: false,
   camera: { x: 750, y: 550, zoom: 1, shake: 0, shakeX: 0, shakeY: 0 },
   keys: {},
   mouse: { x: 0, y: 0, down: false, rmb: false, active: false },
@@ -181,6 +203,7 @@ function createPlayer(x, y) {
     dodgeTimer: 0,
     dodgeCooldown: 0,
     takedownCooldown: 0,
+    throwCooldown: 0,
     dodgeDirX: 1,
     dodgeDirY: 0,
     invulnTimer: 0,
@@ -252,7 +275,56 @@ function syncTouchModeUI() {
 syncTouchModeUI();
 
 // ==================== GAME FLOW ====================
-function startGame(mode = 'story') {
+// ---------- Stage checkpoints (story mode) ----------
+function saveCheckpoint(index) {
+  const p = state.player;
+  const inv = {};
+  for (const id of WEAPON_ORDER) {
+    const it = p.inventory[id];
+    inv[id] = { owned: it.owned, mag: it.mag, reserve: WEAPONS[id].infiniteReserve ? null : it.reserve };
+  }
+  state.checkpoint = {
+    stageIndex: index, weaponId: p.weaponId, inv,
+    score: state.score, kills: state.kills, takedowns: state.takedowns, crits: state.crits, maxCombo: state.maxCombo
+  };
+  // Only later stages are worth keeping between visits
+  if (index > 0) {
+    try { localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(state.checkpoint)); } catch { /* storage full or blocked */ }
+  }
+}
+
+function loadSavedCheckpoint() {
+  try {
+    const cp = JSON.parse(localStorage.getItem(CHECKPOINT_KEY));
+    if (cp && STAGES[cp.stageIndex] && WEAPONS[cp.weaponId] && WEAPON_ORDER.every(id => cp.inv[id])) return cp;
+  } catch { /* nothing usable saved */ }
+  return null;
+}
+
+function clearSavedCheckpoint() {
+  try { localStorage.removeItem(CHECKPOINT_KEY); } catch { /* ignore */ }
+}
+
+function refreshContinueButton() {
+  const cp = loadSavedCheckpoint();
+  el.btnContinue.classList.toggle('hidden', !cp);
+  if (cp) el.continueLabel.textContent = `STAGE ${cp.stageIndex + 1} · ${STAGES[cp.stageIndex].name} · ${Number(cp.score).toLocaleString()} PTS`;
+}
+
+function createPlayerFromCheckpoint(x, y, cp) {
+  const p = createPlayer(x, y);
+  for (const id of WEAPON_ORDER) {
+    const w = WEAPONS[id], from = cp.inv[id], to = p.inventory[id];
+    to.owned = !!from.owned;
+    to.mag = w.magSize;
+    // Never restart a stage bone-dry
+    if (!w.infiniteReserve) to.reserve = Math.max(Number(from.reserve) || 0, Math.ceil(w.startReserve / 2));
+  }
+  p.weaponId = cp.inv[cp.weaponId].owned ? cp.weaponId : 'pistol';
+  return p;
+}
+
+function startGame(mode = 'story', cp = null) {
   saveHighScore(); // Restarting from pause must not lose the run's score
   resetAllInputs();
   window.scrollTo(0, 0);
@@ -261,14 +333,15 @@ function startGame(mode = 'story') {
   sound.startMusic();
   state.mode = mode;
   state.screen = 'playing';
-  state.score = 0;
-  state.kills = 0;
-  state.takedowns = 0;
-  state.crits = 0;
+  state.victory = false;
+  state.score = cp ? cp.score : 0;
+  state.kills = cp ? cp.kills : 0;
+  state.takedowns = cp ? cp.takedowns : 0;
+  state.crits = cp ? cp.crits : 0;
   state.combo = 0;
-  state.maxCombo = 1;
+  state.maxCombo = cp ? cp.maxCombo : 1;
   state.comboTimer = 0;
-  state.stageIndex = 0;
+  state.stageIndex = cp ? cp.stageIndex : 0;
   state.waveIndex = 0;
   state.endlessWave = 1;
   state.bulletTime = false;
@@ -284,11 +357,13 @@ function startGame(mode = 'story') {
   el.screenEnd.classList.add('hidden');
   el.hud.classList.remove('hidden');
   el.endVideo.pause();
+  el.endVideo.preload = 'auto'; // fetch the game-over clip only once someone actually plays
 
-  loadStage(0, true);
+  loadStage(state.stageIndex, true, cp);
+  sound.playVoice('PEW PEW!', true);
 }
 
-function loadStage(index, freshPlayer = false) {
+function loadStage(index, freshPlayer = false, cp = null) {
   const def = STAGES[index % STAGES.length];
   state.stage = cloneStage(def);
   state.waveIndex = 0;
@@ -304,12 +379,15 @@ function loadStage(index, freshPlayer = false) {
   state.thrownGuns = [];
   state.takedownTarget = null;
   state.nearbyPickup = null;
+  state.hazard = { phase: 'idle', timer: 7, dir: 1, dark: 0, wind: 0 };
+  el.hazardPill.classList.add('hidden');
+  el.reloadWrap.classList.add('hidden');
   state.waveClearDelay = 0;
 
   const px = state.stage.width / 2;
   const py = state.stage.height - 160;
   if (freshPlayer || !state.player) {
-    state.player = createPlayer(px, py);
+    state.player = cp ? createPlayerFromCheckpoint(px, py, cp) : createPlayer(px, py);
   } else {
     state.player.x = px;
     state.player.y = py;
@@ -317,6 +395,7 @@ function loadStage(index, freshPlayer = false) {
     state.player.focus = state.player.maxFocus;
     state.player.reloading = false;
   }
+  if (state.mode === 'story') saveCheckpoint(index);
 
   state.camera.x = px;
   state.camera.y = py;
@@ -336,8 +415,24 @@ function loadStage(index, freshPlayer = false) {
   updateHUD();
 }
 
+function restockKwekCarts() {
+  for (const o of state.stage.obstacles) {
+    if (o.type !== 'kwek' || !o.broken) continue;
+    const near = (ent) => {
+      const cx = Math.max(o.x, Math.min(ent.x, o.x + o.w));
+      const cy = Math.max(o.y, Math.min(ent.y, o.y + o.h));
+      return Math.hypot(ent.x - cx, ent.y - cy) < 50;
+    };
+    // Never drop a cart on top of someone, or on top of loot
+    if (near(state.player) || state.npcs.some(near) || state.pickups.some(near)) continue;
+    o.broken = false;
+    o.hp = o.maxHp;
+  }
+}
+
 function spawnCurrentWave() {
   state.enemies = [];
+  restockKwekCarts();
   let waveSpec;
   if (state.mode === 'endless') {
     const w = state.endlessWave;
@@ -403,12 +498,12 @@ function spawnEnemy(type) {
   }
 
   const specs = {
-    thug:       { hp: 55,  speed: 145, radius: 19, range: 430, fireRate: 1.35, dmg: 10, score: 150, bSpeed: 470, color: '#ff5277' },
-    rusher:     { hp: 45,  speed: 245, radius: 17, range: 48,  fireRate: 0.75, dmg: 14, score: 175, melee: true, color: '#ff2a85' },
-    shotgunner: { hp: 85,  speed: 125, radius: 21, range: 320, fireRate: 1.85, dmg: 8,  score: 240, pellets: 5, spread: 0.42, bSpeed: 450, color: '#ff8a2e' },
-    smg:        { hp: 65,  speed: 165, radius: 19, range: 390, fireRate: 0.34, burst: 4, dmg: 7, score: 220, bSpeed: 510, color: '#00e5ff' },
-    sniper:     { hp: 50,  speed: 110, radius: 18, range: 720, fireRate: 2.5,  dmg: 22, score: 280, sniper: true, bSpeed: 880, color: '#f062ff' },
-    heavy:      { hp: 185, speed: 95,  radius: 25, range: 400, fireRate: 0.95, dmg: 11, score: 380, pellets: 3, spread: 0.22, bSpeed: 490, color: '#ffd166' },
+    thug:       { hp: 55,  speed: 145, radius: 19, range: 430, fireRate: 1.35, dmg: 10, score: 150, bSpeed: 470, color: ENEMY_COLORS.thug },
+    rusher:     { hp: 45,  speed: 245, radius: 17, range: 48,  fireRate: 0.75, dmg: 14, score: 175, melee: true, color: ENEMY_COLORS.rusher },
+    shotgunner: { hp: 85,  speed: 125, radius: 21, range: 320, fireRate: 1.85, dmg: 8,  score: 240, pellets: 5, spread: 0.42, bSpeed: 450, color: ENEMY_COLORS.shotgunner },
+    smg:        { hp: 65,  speed: 165, radius: 19, range: 390, fireRate: 0.34, burst: 4, dmg: 7, score: 220, bSpeed: 510, color: ENEMY_COLORS.smg },
+    sniper:     { hp: 50,  speed: 110, radius: 18, range: 720, fireRate: 2.5,  dmg: 22, score: 280, sniper: true, bSpeed: 880, color: ENEMY_COLORS.sniper },
+    heavy:      { hp: 185, speed: 95,  radius: 25, range: 400, fireRate: 0.95, dmg: 11, score: 380, pellets: 3, spread: 0.22, bSpeed: 490, color: ENEMY_COLORS.heavy },
     boss:       { hp: 880, speed: 125, radius: 34, range: 640, fireRate: 0.22, dmg: 10, score: 2500, bSpeed: 540, color: '#ff2a85' }
   };
   const s = specs[type] || specs.thug;
@@ -734,7 +829,8 @@ function triggerGunFuOrPickup() {
 
 function triggerGunThrow() {
   const p = state.player;
-  if (!p || state.thrownGuns.length >= 2) return;
+  if (!p || p.throwCooldown > 0) return;
+  p.throwCooldown = THROW_COOLDOWN;
   sound.playDodge();
   state.thrownGuns.push({
     x: p.x + Math.cos(p.angle) * 20,
@@ -932,6 +1028,95 @@ function detonateSuctionDart(e) {
   }
 }
 
+// ==================== STAGE TWISTS ====================
+// Binondo: a shot kwek-kwek cart's LPG tank cooks everyone nearby, Indaun included
+function explodeKwekCart(o) {
+  if (o.broken) return;
+  o.broken = true;
+  const x = o.x + o.w / 2, y = o.y + o.h / 2;
+  sound.playExplosion();
+  addCameraShake(20);
+  spawnRing(x, y, '#ff8a1f', 150);
+  spawnSparks(x, y, 0, 14, '#facc15');
+  spawnSparks(x, y, Math.PI, 14, '#ff5a1f');
+  addDecal({ type: 'scorch', x, y, r: 70, alpha: 0.8 });
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 120;
+    addDecal({ type: 'fishball', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 4 + Math.random() * 2, alpha: 1 });
+    state.particles.push({ x, y, vx: Math.cos(a) * d * 4, vy: Math.sin(a) * d * 4, size: 5, color: '#ff8a1f', life: 0.3, maxLife: 0.3 });
+  }
+  addFloatText(x, y - 34, 'KWEK-KWEK BOOM!', '#ff8a1f', true);
+
+  let hit = 0;
+  for (const e of [...state.enemies]) {
+    if (Math.hypot(e.x - x, e.y - y) > 155 + e.radius) continue;
+    e.stunTimer = Math.max(e.stunTimer, 0.8);
+    damageEnemy(e, 95, true, 'LUTO!');
+    hit++;
+  }
+  if (hit >= 1) sayLine('INDAUN', pick(TAGALOG_LINES.kwekBoom), false, true);
+  if (Math.hypot(state.player.x - x, state.player.y - y) < 105) damagePlayer(15);
+
+  const vendor = state.npcs.find(n => n.kind === 'tambay');
+  if (vendor) addBubble(vendor.x, vendor.y - 26, 'Hala, yung kwek-kwek ko!', false);
+
+  for (const other of state.stage.obstacles) {
+    if (other.type === 'kwek' && !other.broken && Math.hypot(other.x + other.w / 2 - x, other.y + other.h / 2 - y) < 170) explodeKwekCart(other);
+  }
+}
+
+// Club Manila: brownouts. BGC rooftop: gusts. Both warn first, then run, then rest.
+const HAZARDS = {
+  brownout: { rest: [11, 15], warn: 1.4, live: 5.5 },
+  wind: { rest: [7, 10], warn: 1.3, live: 3.8 }
+};
+
+function updateHazard(dt) {
+  const hz = state.hazard;
+  const spec = HAZARDS[state.stage.twist];
+  if (!spec) return;
+  const isWind = state.stage.twist === 'wind';
+  hz.timer -= dt;
+
+  if (hz.phase === 'idle') {
+    hz.dark = Math.max(0, hz.dark - dt * 2.5);
+    hz.wind = Math.abs(hz.wind) < 0.02 ? 0 : hz.wind * Math.max(0, 1 - dt * 4);
+    if (hz.timer <= 0 && state.enemies.length > 0) {
+      hz.phase = 'warn';
+      hz.timer = spec.warn;
+      if (isWind) hz.dir = Math.random() < 0.5 ? -1 : 1;
+      el.hazardPill.textContent = isWind ? (hz.dir > 0 ? 'HANGIN ▶▶' : '◀◀ HANGIN') : 'KUMUKURAP...';
+      el.hazardPill.classList.remove('hidden', 'live');
+      sayLine('INDAUN', pick(isWind ? TAGALOG_LINES.windWarn : TAGALOG_LINES.brownoutWarn));
+      if (isWind) sound.playWind(spec.warn + spec.live);
+    }
+  } else if (hz.phase === 'warn') {
+    const t = 1 - hz.timer / spec.warn;
+    // Slow dips, about two a second at most, so the warning never strobes
+    if (isWind) hz.wind = hz.dir * t * 0.35;
+    else hz.dark = 0.45 * Math.pow(Math.sin(t * Math.PI * 2), 2);
+    if (hz.timer <= 0) {
+      hz.phase = 'live';
+      hz.timer = spec.live;
+      el.hazardPill.classList.add('live');
+      if (!isWind) {
+        el.hazardPill.textContent = 'BROWNOUT!';
+        sound.playPower(false);
+        sayLine('INDAUN', pick(TAGALOG_LINES.brownout), false, true);
+      }
+    }
+  } else {
+    if (isWind) hz.wind += (hz.dir - hz.wind) * Math.min(1, dt * 4);
+    else hz.dark = Math.min(1, hz.dark + dt * 4);
+    if (hz.timer <= 0 || state.enemies.length === 0) {
+      hz.phase = 'idle';
+      hz.timer = spec.rest[0] + Math.random() * (spec.rest[1] - spec.rest[0]);
+      el.hazardPill.classList.add('hidden');
+      if (!isWind) sound.playPower(true);
+    }
+  }
+}
+
 // ==================== COLLISION HELPERS ====================
 function collidesObstacle(x, y, r) {
   for (const o of state.stage.obstacles) {
@@ -1001,6 +1186,9 @@ function update(rawDt) {
   const playerDt = rawDt * (state.bulletTime ? 0.62 : 1.0); // Indaun stays faster than bullets in Pokus mode!
   state.time += dt;
 
+  updateHazard(dt);
+  const wind = state.hazard.wind;
+
   // 1. Player Movement (Touch Left Stick OR WASD)
   let mx = state.touch.moveX;
   let my = state.touch.moveY;
@@ -1021,6 +1209,7 @@ function update(rawDt) {
     moveWithCollisions(p, mx * p.speed * playerDt, my * p.speed * playerDt);
     if (mLen > 0.1) p.stepPhase += playerDt * 15 * mLen;
   }
+  if (wind) moveWithCollisions(p, wind * 95 * dt, 0);
 
   // Decay dodge ghosts & timers
   for (let i = p.ghosts.length - 1; i >= 0; i--) {
@@ -1028,6 +1217,8 @@ function update(rawDt) {
     if (p.ghosts[i].alpha <= 0) p.ghosts.splice(i, 1);
   }
   p.dodgeCooldown = Math.max(0, p.dodgeCooldown - rawDt);
+  p.throwCooldown = Math.max(0, p.throwCooldown - rawDt);
+  el.tbtnThrow.classList.toggle('cooling', p.throwCooldown > 0);
   p.invulnTimer = Math.max(0, p.invulnTimer - rawDt);
   p.hurtFlash = Math.max(0, p.hurtFlash - rawDt);
   p.fireCooldown = Math.max(0, p.fireCooldown - playerDt);
@@ -1124,7 +1315,7 @@ function update(rawDt) {
     let remove = tg.life <= 0 || !!collidesObstacle(tg.x, tg.y, 10);
     for (const e of state.enemies) {
       if (Math.hypot(tg.x - e.x, tg.y - e.y) < e.radius + 12) {
-        e.stunTimer = 2.6;
+        e.stunTimer = e.type === 'boss' ? 0.7 : 2.6; // Don Carlo shrugs it off
         damageEnemy(e, 38, true, 'BATO STUN!');
         sound.playTakedown();
         spawnSparks(e.x, e.y, 0, 12, '#ff9a2e');
@@ -1552,7 +1743,7 @@ function updateEnemies(dt) {
     }
 
     const mLen = Math.hypot(moveX, moveY) || 1;
-    moveWithCollisions(e, (moveX / mLen) * e.speed * dt, (moveY / mLen) * e.speed * dt);
+    moveWithCollisions(e, (moveX / mLen) * e.speed * dt + state.hazard.wind * (e.type === 'boss' || e.type === 'heavy' ? 20 : 60) * dt, (moveY / mLen) * e.speed * dt);
 
     // Boss special patterns
     if (e.type === 'boss') {
@@ -1574,19 +1765,20 @@ function updateEnemies(dt) {
 
     // Standard attack / shooting
     e.fireTimer -= dt;
-    if (e.sniper && e.fireTimer < 0.75 && dist < e.range && lineOfSight(e.x, e.y, p.x, p.y)) {
+    const range = state.hazard.dark > 0.6 ? e.range * 0.6 : e.range; // they can't see far in a brownout either
+    if (e.sniper && e.fireTimer < 0.75 && dist < range && lineOfSight(e.x, e.y, p.x, p.y)) {
       e.laserTelegraph = 0.2;
     } else {
       e.laserTelegraph = Math.max(0, e.laserTelegraph - dt);
     }
 
-    if (e.fireTimer <= 0 && dist < e.range) {
+    if (e.fireTimer <= 0 && dist < range) {
       if (e.melee) {
         damagePlayer(e.dmg);
         e.fireTimer = e.fireRate;
       } else if (lineOfSight(e.x, e.y, p.x, p.y)) {
         for (let i = 0; i < e.pellets; i++) {
-          const sp = (Math.random() - 0.5) * e.spread;
+          const sp = (Math.random() - 0.5) * (e.spread + state.hazard.dark * 0.3);
           spawnEnemyBullet(e, angleToP + sp, e.bSpeed, e.dmg, e.bColor);
         }
         sound.playShot(e.type === 'shotgunner' ? 'shotgun' : 'smg');
@@ -1617,6 +1809,10 @@ function updateBullets(dt) {
 
   for (let i = state.bullets.length - 1; i >= 0; i--) {
     const b = state.bullets[i];
+    if (state.hazard.wind) {
+      b.vx += state.hazard.wind * 420 * dt;
+      b.angle = Math.atan2(b.vy, b.vx);
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
@@ -1653,6 +1849,10 @@ function updateBullets(dt) {
             });
           }
         }
+      } else if (obs.type === 'kwek') {
+        obs.hp -= b.damage;
+        spawnSparks(b.x, b.y, b.angle + Math.PI, 6, '#ff8a1f');
+        if (obs.hp <= 0) explodeKwekCart(obs);
       } else {
         spawnSparks(b.x, b.y, b.angle + Math.PI, 5, '#ffd166');
       }
@@ -1745,6 +1945,9 @@ function advanceWave() {
 function endGame(victory) {
   resetAllInputs();
   state.screen = 'end';
+  state.victory = victory;
+  sound.stopMusic();
+  if (victory) clearSavedCheckpoint();
   state.bulletTime = false;
   state.bulletTimeToggle = false;
   sound.setBulletTime(false);
@@ -1754,13 +1957,20 @@ function endGame(victory) {
 
   saveHighScore();
 
-  const rank = state.score >= 22000 ? 'S+' : state.score >= 14000 ? 'S' : state.score >= 8500 ? 'A' : state.score >= 4000 ? 'B' : 'C';
+  const [sp, sr, ar, br] = RANK_SCORES[state.mode];
+  const rank = state.score >= sp ? 'S+' : state.score >= sr ? 'S' : state.score >= ar ? 'A' : state.score >= br ? 'B' : 'C';
   el.statScore.textContent = state.score.toLocaleString();
   el.statKills.textContent = state.kills;
   el.statCombo.textContent = `x${state.maxCombo}`;
   el.statTakedowns.textContent = state.takedowns;
   el.statCrits.textContent = state.crits;
   el.statRank.textContent = rank;
+
+  // Story deaths restart the current stage by default
+  const cp = !victory && state.mode === 'story' ? state.checkpoint : null;
+  el.retryLabel.textContent = cp && cp.stageIndex > 0 ? `🔥 ULITIN ANG STAGE ${cp.stageIndex + 1}` : '🔥 PUTOKAN ULIT!';
+  el.btnFresh.classList.toggle('hidden', !(cp && cp.stageIndex > 0));
+  prepareShareCard(rank);
 
   if (victory) {
     el.endEyebrow.classList.remove('hidden');
@@ -1774,7 +1984,9 @@ function endGame(victory) {
     el.endEyebrow.textContent = '';
     el.endEyebrow.classList.add('hidden');
     el.endTitle.textContent = 'INYAAAA...';
-    el.endQuote.textContent = `"${pick(TAGALOG_LINES.gameOver)}"`;
+    const lastWords = pick(TAGALOG_LINES.gameOver);
+    el.endQuote.textContent = `"${lastWords}"`;
+    sound.playVoice(lastWords, true);
     el.endStamp.textContent = 'BAWI TAYO!';
     // Play uploaded Indaun-Manila-Sigh.mp4 reaction clip if decodable, else keep crisp portrait!
     el.endVideo.currentTime = 0;
@@ -1788,6 +2000,52 @@ function endGame(victory) {
         el.endVideo.classList.add('hidden');
       });
     }
+  }
+}
+
+// ==================== SHAREABLE SCORE CARD ====================
+// Built as soon as the run ends: phones only open the share sheet straight from a tap.
+let share = null;
+
+async function prepareShareCard(rank) {
+  const mine = share = { file: null, url: null, text: `PEW PEW! ${state.score.toLocaleString()} puntos, RANK ${rank}. Kaya mo 'to? ${GAME_URL}` };
+  const headline = state.victory ? 'MAYNILA SAVED!'
+    : state.mode === 'endless' ? `SURVIVAL · WAVE ${state.endlessWave}`
+    : `STAGE ${state.stage.id} · ${state.stage.name}`;
+  try {
+    const blob = await makeScoreCard({
+      score: state.score, rank, kills: state.kills, combo: state.maxCombo, takedowns: state.takedowns,
+      headline, img: el.endImg
+    });
+    if (blob && share === mine) mine.file = new File([blob], 'pewpew-score.jpg', { type: 'image/jpeg' });
+  } catch { /* the link can still be shared without the picture */ }
+}
+
+async function shareScore() {
+  if (!share) return;
+  const data = share.file ? { files: [share.file], text: share.text } : { text: share.text };
+  if (navigator.share && (!share.file || (navigator.canShare && navigator.canShare(data)))) {
+    try { await navigator.share(data); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  // No share sheet here (desktop, some in-app browsers): show the card to save instead
+  if (share.file) {
+    share.url = share.url || URL.createObjectURL(share.file);
+    el.shareImg.src = share.url;
+    el.shareSave.href = share.url;
+  }
+  el.shareImg.classList.toggle('hidden', !share.file);
+  el.shareSave.classList.toggle('hidden', !share.file);
+  el.shareLinkLabel.textContent = 'KOPYAHIN ANG LINK';
+  el.screenShare.classList.remove('hidden');
+}
+
+async function copyShareLink() {
+  try {
+    await navigator.clipboard.writeText(share.text);
+    el.shareLinkLabel.textContent = 'NAKOPYA NA! ✓';
+  } catch {
+    el.shareLinkLabel.textContent = GAME_URL.replace('https://', '');
   }
 }
 
@@ -1866,6 +2124,7 @@ function sayLine(speaker, text, isEnemy = false, alsoBubble = false) {
   el.commsBanner.classList.toggle('enemy', isEnemy);
   el.commsBanner.classList.remove('hidden');
   state.commsTimer = 3.2;
+  if (speaker === 'INDAUN') sound.playVoice(text);
   if (alsoBubble && state.player) {
     addBubble(state.player.x, state.player.y - 30, text, true);
   }
@@ -1936,6 +2195,7 @@ function addBubble(x, y, text, isPlayer = false) {
   if (isPlayer) {
     // Keep only one player bubble at a time so it stays ultra-readable!
     state.bubbles = state.bubbles.filter(b => !b.followPlayer);
+    sound.playVoice(text);
   }
   state.bubbles.push({ x, y, text, isPlayer, followPlayer: isPlayer, life: 1.9 });
 }
@@ -2162,6 +2422,7 @@ bindActionBtn(el.tbtnFocus, () => toggleBulletTime());
 bindActionBtn(el.tbtnDodge, () => triggerDodge());
 bindActionBtn(el.tbtnTakedown, () => triggerGunFuOrPickup());
 bindActionBtn(el.tbtnReload, () => startReload());
+bindActionBtn(el.tbtnThrow, () => triggerGunThrow());
 
 function startPutokHold(id) {
   state.touch.putokId = id;
@@ -2204,10 +2465,10 @@ el.reloadWrap.addEventListener('mousedown', (ev) => {
   if (state.screen === 'playing') startReload();
 });
 
-window.addEventListener('blur', resetAllInputs);
+window.addEventListener('blur', pauseGame);
 window.addEventListener('pagehide', saveHighScore); // Closing the tab mid-run keeps the score too
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) resetAllInputs();
+  if (document.hidden) pauseGame();
 });
 
 // ==================== DESKTOP MOUSE & KEYBOARD SUPPORT ====================
@@ -2268,13 +2529,18 @@ canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
 // ==================== UI BUTTON WIRING ====================
 function pauseGame() {
   resetAllInputs();
+  if (state.screen !== 'playing') return;
   state.screen = 'paused';
+  sound.stopMusic();
+  el.btnStagePause.classList.toggle('hidden', state.mode !== 'story');
   el.screenPause.classList.remove('hidden');
 }
 
 function resumeGame() {
   resetAllInputs();
+  if (state.screen !== 'paused') return;
   state.screen = 'playing';
+  sound.startMusic();
   el.screenPause.classList.add('hidden');
 }
 
@@ -2282,6 +2548,8 @@ function backToMenu() {
   saveHighScore();
   resetAllInputs();
   state.screen = 'title';
+  sound.stopMusic();
+  refreshContinueButton();
   state.bulletTime = false;
   state.bulletTimeToggle = false;
   sound.setBulletTime(false);
@@ -2319,7 +2587,16 @@ document.getElementById('btn-endless').addEventListener('click', () => startGame
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 document.getElementById('btn-restart-pause').addEventListener('click', () => startGame(state.mode));
 document.getElementById('btn-menu-pause').addEventListener('click', backToMenu);
-document.getElementById('btn-retry').addEventListener('click', () => startGame(state.mode));
+document.getElementById('btn-retry').addEventListener('click', () => {
+  startGame(state.mode, state.mode === 'story' && !state.victory ? state.checkpoint : null);
+});
+el.btnFresh.addEventListener('click', () => startGame('story'));
+el.btnStagePause.addEventListener('click', () => startGame('story', state.checkpoint));
+el.btnContinue.addEventListener('click', () => startGame('story', loadSavedCheckpoint()));
+document.getElementById('btn-share').addEventListener('click', shareScore);
+document.getElementById('btn-share-link').addEventListener('click', copyShareLink);
+document.getElementById('btn-share-close').addEventListener('click', () => el.screenShare.classList.add('hidden'));
+refreshContinueButton();
 document.getElementById('btn-menu-end').addEventListener('click', backToMenu);
 bindTap(el.btnPause, () => state.screen === 'playing' ? pauseGame() : resumeGame());
 bindTap(el.btnMusic, toggleMusic);

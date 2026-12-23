@@ -1,5 +1,7 @@
 // Procedural Web Audio Synthesizer — John Wick Club Synthwave + Punchy Gun Foley!
 
+import { VOICE_READY, VOICE_BY_LINE, voiceUrl } from './voice.js';
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -13,11 +15,14 @@ class SoundEngine {
     this.step = 0;
     this.bulletTimeAmount = 0;
     this.noiseBuffer = null;
+    this.voices = {};
+    this.voiceSource = null;
   }
 
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // iOS parks audio as 'interrupted' after a call or app switch, not just 'suspended'
+      if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -45,6 +50,86 @@ class SoundEngine {
     this.noiseBuffer = this.ctx.createBuffer(1, len, len);
     const data = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this.loadVoices();
+  }
+
+  // ---------- Indaun's recorded voice ----------
+  loadVoices() {
+    for (const id of VOICE_READY) {
+      fetch(voiceUrl(id))
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+        .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no)))
+        .then(buf => { this.voices[id] = buf; })
+        .catch(() => { /* a missing clip just stays silent */ });
+    }
+  }
+
+  // Plays the clip that belongs to an on-screen line. Never talks over itself unless forced.
+  playVoice(line, force = false) {
+    const buf = this.voices[VOICE_BY_LINE[line]];
+    if (!buf || !this.sfxEnabled || !this.ctx) return;
+    if (this.voiceSource) {
+      if (!force) return;
+      this.voiceSource.stop();
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = this.bulletTimeAmount ? 0.82 : 1;
+    const g = this.ctx.createGain();
+    g.gain.value = 1.35;
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.onended = () => {
+      if (this.voiceSource !== src) return;
+      this.voiceSource = null;
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.24 : 0, this.ctx.currentTime, 0.15);
+    };
+    this.voiceSource = src;
+    this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.1 : 0, this.ctx.currentTime, 0.04); // duck the music
+    src.start();
+  }
+
+  // Rooftop gust: a slow swell of filtered noise
+  playWind(seconds) {
+    if (!this.sfxEnabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(260, now);
+    bp.frequency.linearRampToValueAtTime(720, now + seconds * 0.4);
+    bp.frequency.linearRampToValueAtTime(240, now + seconds);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.3, now + seconds * 0.3);
+    g.gain.linearRampToValueAtTime(0.0001, now + seconds);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + seconds + 0.05);
+  }
+
+  // Lights dying or coming back
+  playPower(on) {
+    if (!this.sfxEnabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(on ? 50 : 170, now);
+    osc.frequency.exponentialRampToValueAtTime(on ? 170 : 28, now + 0.5);
+    g.gain.setValueAtTime(0.2, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.56);
   }
 
   setSfxEnabled(on) {

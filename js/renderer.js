@@ -1,6 +1,17 @@
 // High-Craft Textured Manila Street-Pop Renderer featuring INDAUN!
 import { getFloorPattern } from './textures.js';
 
+// One color per enemy type, shared by bodies, brownout eyes and off-screen arrows
+export const ENEMY_COLORS = {
+  thug: '#ef4444',
+  rusher: '#ff4fb0',
+  shotgunner: '#ff9330',
+  smg: '#22d3ee',
+  sniper: '#b57bff',
+  heavy: '#facc15',
+  boss: '#f7f2e7'
+};
+
 export function renderGame(ctx, state, width, height) {
   const { stage, camera, player, enemies, npcs, bullets, pickups, decals, particles, floatTexts, bubbles, thrownGuns, time, bulletTime } = state;
 
@@ -28,8 +39,8 @@ export function renderGame(ctx, state, width, height) {
   // 4. Richly Textured Manila Obstacles (Jeepneys, Sari-Sari, HVAC Fans, Bars, Marble Pillars, Glass)
   drawObstacles(ctx, stage.obstacles, time);
 
-  // 5. Laser Telegraphs & Tactical Sight
-  drawLasers(ctx, state);
+  // 5. Tactical Sight
+  drawPlayerSight(ctx, player);
 
   // 6. Dodge-Roll Afterimages
   for (const g of player.ghosts) {
@@ -80,6 +91,15 @@ export function renderGame(ctx, state, width, height) {
     player.perfectCritReady
   );
 
+  // 9.5 Club brownout: darkness with Indaun's flashlight cut out of it
+  if (state.hazard.dark > 0.01) {
+    drawDarkness(ctx, state, width, height, dpr);
+    for (const e of enemies) drawGlowingEyes(ctx, e, state.hazard.dark);
+  }
+
+  // Sniper warnings always stay visible, even in the dark
+  drawEnemyLasers(ctx, state);
+
   // 10. High-Visibility Glowing Bullets, Suction Darts & Pencils
   drawBullets(ctx, bullets);
 
@@ -88,7 +108,10 @@ export function renderGame(ctx, state, width, height) {
 
   // 12. Rain Streaks (Binondo / BGC Rooftop)
   if (stage.theme.rain) {
-    drawRain(ctx, camera, width / zoom, height / zoom, time, bulletTime);
+    drawRain(ctx, camera, width / zoom, height / zoom, time, bulletTime, state.hazard.wind);
+  }
+  if (Math.abs(state.hazard.wind) > 0.05) {
+    drawWindStreaks(ctx, camera, width / zoom, height / zoom, time, state.hazard.wind);
   }
 
   // 13. Floating Damage / Crit Popups
@@ -98,6 +121,9 @@ export function renderGame(ctx, state, width, height) {
   drawSpeechBubbles(ctx, bubbles);
 
   ctx.restore();
+
+  // 14.5 Arrows pointing at enemies outside the view
+  drawOffscreenArrows(ctx, state, width, height);
 
   // 15. Desktop Reticle
   if (!state.touchEnabled && state.mouse.active) {
@@ -458,6 +484,18 @@ function drawDecals(ctx, decals) {
       ctx.beginPath();
       ctx.arc(0, 0, d.r, 0, Math.PI * 2);
       ctx.fill();
+    } else if (d.type === 'fishball') {
+      ctx.fillStyle = '#ff8a1f';
+      ctx.strokeStyle = '#12151f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.arc(-d.r * 0.3, -d.r * 0.3, d.r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
     } else if (d.type === 'glass') {
       ctx.fillStyle = '#bae6fd';
       ctx.strokeStyle = '#ffffff';
@@ -495,6 +533,8 @@ function drawObstacles(ctx, obstacles, time) {
 
     if (o.type === 'jeepney') {
       drawJeepney(ctx, o, time);
+    } else if (o.type === 'kwek') {
+      drawKwekCart(ctx, o, time);
     } else if (o.type === 'glass') {
       drawGlassPartition(ctx, o);
     } else if (o.type === 'bar') {
@@ -815,6 +855,63 @@ function drawIndustrialUnit(ctx, o, time) {
   ctx.fillText(label, x + w * 0.8, y + h - 18);
 }
 
+function drawKwekCart(ctx, o, time) {
+  const { x, y, w, h } = o;
+  ctx.strokeStyle = '#12151f';
+
+  // Wheels
+  ctx.fillStyle = '#12151f';
+  for (const wx of [x + 10, x + w - 30]) {
+    ctx.fillRect(wx, y - 5, 18, 7);
+    ctx.fillRect(wx, y + h - 2, 18, 7);
+  }
+
+  // Red cart with a steel tray
+  ctx.fillStyle = '#dc2626';
+  ctx.lineWidth = 3;
+  roundRect(ctx, x, y, w, h, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.fillRect(x + 6, y + 6, w - 34, h - 24);
+  ctx.strokeRect(x + 6, y + 6, w - 34, h - 24);
+
+  // Orange kwek-kwek in rows
+  ctx.fillStyle = '#ff8a1f';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 8; i++) {
+    ctx.beginPath();
+    ctx.arc(x + 14 + (i % 4) * 11, y + 14 + Math.floor(i / 4) * 13, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // LPG tank: the part that goes boom
+  const pulse = 0.5 + Math.sin(time * 5) * 0.5;
+  ctx.strokeStyle = `rgba(250, 204, 21, ${0.35 + pulse * 0.5})`;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x + w - 14, y + 18, 14 + pulse * 3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#2563eb';
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(x + w - 14, y + 18, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#f7f2e7';
+  ctx.font = '700 8px Chakra Petch, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LPG', x + w - 14, y + 18.5);
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = '700 10px Chakra Petch, sans-serif';
+  ctx.fillText('KWEK-KWEK', x + w / 2, y + h - 8);
+}
+
 function drawGlassPartition(ctx, o) {
   const { x, y, w, h } = o;
   const horiz = w >= h;
@@ -1068,9 +1165,7 @@ function drawPickups(ctx, pickups, time) {
   }
 }
 
-function drawLasers(ctx, state) {
-  const { player, enemies } = state;
-
+function drawPlayerSight(ctx, player) {
   if (player.dodgeTimer <= 0) {
     ctx.save();
     const lx = player.x + Math.cos(player.angle) * 26;
@@ -1088,8 +1183,10 @@ function drawLasers(ctx, state) {
     ctx.stroke();
     ctx.restore();
   }
+}
 
-  for (const e of enemies) {
+function drawEnemyLasers(ctx, state) {
+  for (const e of state.enemies) {
     if (e.laserTelegraph > 0) {
       ctx.save();
       ctx.strokeStyle = `rgba(244, 63, 94, ${0.45 + Math.sin(state.time * 40) * 0.25})`;
@@ -1419,6 +1516,13 @@ function drawIndaun(ctx, x, y, angle, weaponId, recoil, dodging, time, bulletTim
   ctx.ellipse(0, 12, 23, 14, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Lime ring so Indaun is always the easiest thing to find
+  ctx.strokeStyle = 'rgba(163, 230, 53, 0.6)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 3, 27, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.rotate(angle);
   if (dodging) ctx.scale(1.18, 0.84);
 
@@ -1644,6 +1748,20 @@ function drawMuzzleFlash(ctx, x, y, color, size) {
 }
 
 // ==================== ENEMIES & BOSS ====================
+function enemyShape(ctx, type, R) {
+  const poly = (pts) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px * R, py * R) : ctx.moveTo(px * R, py * R)));
+    ctx.closePath();
+  };
+  if (type === 'rusher') poly([[1.25, 0], [-0.85, -1.1], [-0.4, 0], [-0.85, 1.1]]); // arrowhead
+  else if (type === 'shotgunner') poly([[0.7, -1.15], [0.7, 1.15], [-0.7, 1.15], [-0.7, -1.15]]); // wide block
+  else if (type === 'smg') poly([[1.15, 0], [0, 1.2], [-1.05, 0], [0, -1.2]]); // diamond
+  else if (type === 'sniper') poly([[1.1, 0], [-0.9, 1.15], [-0.9, -1.15]]); // triangle
+  else if (type === 'heavy') poly([[1, -0.45], [1, 0.45], [0.45, 1.1], [-0.45, 1.1], [-1, 0.45], [-1, -0.45], [-0.45, -1.1], [0.45, -1.1]]); // octagon
+  else { ctx.beginPath(); ctx.ellipse(0, 0, R * 0.9, R * 1.06, 0, 0, Math.PI * 2); } // thug & boss: round shoulders
+}
+
 function drawEnemy(ctx, e, time, isTakedownTarget) {
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -1674,25 +1792,29 @@ function drawEnemy(ctx, e, time, isTakedownTarget) {
   ctx.save();
   ctx.rotate(e.angle);
 
-  let suit = '#1e2433';
-  let trim = '#f43f5e';
-  if (e.type === 'rusher') { suit = '#3b152b'; trim = '#fb7185'; }
-  if (e.type === 'shotgunner') { suit = '#3b2416'; trim = '#ff5a1f'; }
-  if (e.type === 'smg') { suit = '#172d44'; trim = '#38bdf8'; }
-  if (e.type === 'sniper') { suit = '#271a42'; trim = '#e879f9'; }
-  if (e.type === 'heavy') { suit = '#262b34'; trim = '#facc15'; }
-  if (e.type === 'boss') { suit = '#f7f2e7'; trim = '#f43f5e'; }
+  const color = ENEMY_COLORS[e.type] || ENEMY_COLORS.thug;
+  const R = e.radius;
+  const trim = e.type === 'boss' ? '#f43f5e' : '#12151f';
 
-  if (e.hurtFlash > 0) suit = '#ffffff';
-
-  // Suit shoulders with lapel & collar detail
-  ctx.fillStyle = suit;
-  ctx.strokeStyle = '#12151f';
-  ctx.lineWidth = 2.8;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, e.radius * 0.85, e.radius * 1.06, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Bright, type-specific silhouette: cream rim, ink line, solid color.
+  // Shape and color both identify the type, so it reads without color vision too.
+  ctx.lineJoin = 'round';
+  enemyShape(ctx, e.type, R);
+  ctx.strokeStyle = '#f7f2e7';
+  ctx.lineWidth = 7;
   ctx.stroke();
+  ctx.strokeStyle = '#12151f';
+  ctx.lineWidth = 3.6;
+  ctx.stroke();
+  ctx.fillStyle = e.hurtFlash > 0 ? '#ffffff' : color;
+  ctx.fill();
+
+  if (e.type === 'heavy') {
+    // Armor plates
+    ctx.fillStyle = '#12151f';
+    ctx.fillRect(-R * 0.3, -R * 1.02, R * 0.6, R * 0.34);
+    ctx.fillRect(-R * 0.3, R * 0.68, R * 0.6, R * 0.34);
+  }
 
   // Accent shoulder trim / tie
   ctx.strokeStyle = trim;
@@ -1705,8 +1827,15 @@ function drawEnemy(ctx, e, time, isTakedownTarget) {
 
   // Weapon
   if (e.type === 'rusher') {
-    ctx.fillStyle = '#f43f5e';
-    ctx.fillRect(e.radius * 0.5, 6, 20, 4.5);
+    // Bolo
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#12151f';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(R * 0.7, 6); ctx.lineTo(R * 0.7 + 21, 3); ctx.lineTo(R * 0.7 + 24, 9); ctx.lineTo(R * 0.7, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   } else if (e.type === 'boss') {
     // Rotating rotary minigun barrels!
     ctx.fillStyle = '#1e2430';
@@ -1719,7 +1848,16 @@ function drawEnemy(ctx, e, time, isTakedownTarget) {
     ctx.fillRect(42, 11 - Math.sin(time * 24) * 2, 7, 3);
   } else {
     ctx.fillStyle = '#12151f';
-    ctx.fillRect(e.radius * 0.45, 5, e.type === 'sniper' ? 28 : 18, 5);
+    const len = { sniper: 40, shotgunner: 24, heavy: 26 }[e.type] || 18;
+    const thick = { shotgunner: 8, heavy: 10 }[e.type] || 5;
+    ctx.strokeStyle = '#f7f2e7';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(R * 0.45, 5, len, thick);
+    ctx.fillRect(R * 0.45, 5, len, thick);
+    if (e.type === 'smg') { // dual SMGs
+      ctx.strokeRect(R * 0.45, -10, len, thick);
+      ctx.fillRect(R * 0.45, -10, len, thick);
+    }
   }
 
   // Head + Shades
@@ -1849,7 +1987,7 @@ function drawParticles(ctx, particles) {
   }
 }
 
-function drawRain(ctx, camera, viewW, viewH, time, bulletTime) {
+function drawRain(ctx, camera, viewW, viewH, time, bulletTime, wind = 0) {
   ctx.save();
   ctx.strokeStyle = bulletTime ? 'rgba(186, 230, 253, 0.42)' : 'rgba(226, 232, 240, 0.24)';
   ctx.lineWidth = 1.4;
@@ -1861,10 +1999,139 @@ function drawRain(ctx, camera, viewW, viewH, time, bulletTime) {
     const rx = camera.x - viewW * 0.6 + ((seed * 31 + time * 190) % (viewW * 1.2));
     const ry = camera.y - viewH * 0.6 + ((seed * 53 + time * speed) % (viewH * 1.2));
     ctx.moveTo(rx, ry);
-    ctx.lineTo(rx - 7, ry + 22);
+    ctx.lineTo(rx - 7 + wind * 26, ry + 22);
   }
   ctx.stroke();
   ctx.restore();
+}
+
+// ==================== STAGE TWISTS ====================
+let darkCanvas = null;
+
+function drawDarkness(ctx, state, width, height, dpr) {
+  const { camera, player, hazard } = state;
+  const S = 0.5; // half resolution is plenty for soft light
+  if (!darkCanvas) darkCanvas = document.createElement('canvas');
+  const W = Math.ceil(width * S), H = Math.ceil(height * S);
+  if (darkCanvas.width !== W || darkCanvas.height !== H) { darkCanvas.width = W; darkCanvas.height = H; }
+  const d = darkCanvas.getContext('2d');
+  d.setTransform(1, 0, 0, 1, 0, 0);
+  d.globalCompositeOperation = 'source-over';
+  d.clearRect(0, 0, W, H);
+  d.fillStyle = `rgba(4, 6, 16, ${0.93 * hazard.dark})`;
+  d.fillRect(0, 0, W, H);
+
+  const z = camera.zoom * S;
+  d.translate(W / 2 + camera.shakeX * S + (player.x - camera.x) * z, H / 2 + camera.shakeY * S + (player.y - camera.y) * z);
+  d.scale(z, z);
+  d.globalCompositeOperation = 'destination-out';
+
+  // Pool of light around Indaun, bigger when he fires
+  const pool = player.muzzleFlash > 0 ? 250 : 165;
+  let g = d.createRadialGradient(0, 0, 20, 0, 0, pool);
+  g.addColorStop(0, 'rgba(0,0,0,0.95)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  d.fillStyle = g;
+  d.beginPath(); d.arc(0, 0, pool, 0, Math.PI * 2); d.fill();
+
+  // Flashlight, two passes for a soft edge
+  d.rotate(player.angle);
+  for (const [half, a] of [[0.52, 0.45], [0.36, 0.85]]) {
+    g = d.createRadialGradient(0, 0, 30, 0, 0, 620);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.6, `rgba(0,0,0,${a * 0.8})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = g;
+    d.beginPath(); d.moveTo(0, 0); d.arc(0, 0, 620, -half, half); d.closePath(); d.fill();
+  }
+
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.drawImage(darkCanvas, 0, 0, W / S, H / S);
+  ctx.restore();
+}
+
+function drawGlowingEyes(ctx, e, dark) {
+  ctx.save();
+  ctx.globalAlpha = dark;
+  ctx.translate(e.x, e.y);
+  ctx.rotate(e.angle);
+  ctx.fillStyle = ENEMY_COLORS[e.type] || '#ef4444';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(e.radius * 0.42, side * e.radius * 0.26, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawWindStreaks(ctx, camera, viewW, viewH, time, wind) {
+  ctx.save();
+  ctx.strokeStyle = `rgba(247, 242, 231, ${0.34 * Math.min(1, Math.abs(wind))})`;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  const dir = Math.sign(wind);
+  const span = viewW * 1.3;
+  for (let i = 0; i < 26; i++) {
+    const seed = i * 137.5;
+    const t = (seed * 17 + time * (900 + (i % 5) * 130)) % span;
+    const wx = camera.x + dir * (t - span / 2);
+    const wy = camera.y - viewH * 0.6 + ((seed * 41) % (viewH * 1.2)) + Math.sin(time * 3 + i) * 8;
+    ctx.moveTo(wx, wy);
+    ctx.lineTo(wx - dir * (50 + (i % 4) * 22), wy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOffscreenArrows(ctx, state, width, height) {
+  const { camera, enemies, touchEnabled, time } = state;
+  const portrait = width <= 520;
+  const left = 24, right = width - 24;
+  const top = portrait ? 134 : 100;
+  const bottom = height - (portrait ? 84 : 78);
+  const cx = width / 2, cy = (top + bottom) / 2;
+  const placed = [];
+
+  for (const e of [...enemies].sort((a, b) => (b.type === 'boss') - (a.type === 'boss'))) {
+    const sx = width / 2 + (e.x - camera.x) * camera.zoom;
+    const sy = height / 2 + (e.y - camera.y) * camera.zoom;
+    const m = e.radius * camera.zoom * 0.5;
+    if (sx > -m && sx < width + m && sy > -m && sy < height + m) continue;
+
+    // Where the line from the middle of the view to the enemy leaves the safe area
+    const dx = sx - cx, dy = sy - cy;
+    const k = Math.min(
+      dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : Infinity,
+      dy > 0 ? (bottom - cy) / dy : dy < 0 ? (top - cy) / dy : Infinity
+    );
+    let ax = cx + dx * k, ay = cy + dy * k;
+    // Keep clear of the thumb buttons
+    if (touchEnabled && ax > width - 190 && ay > height - 300) ay = height - 300;
+    // Enemies in the same direction share one arrow
+    if (placed.some(([qx, qy]) => Math.hypot(qx - ax, qy - ay) < 26)) continue;
+    placed.push([ax, ay]);
+
+    const boss = e.type === 'boss';
+    const size = (boss ? 17 : 12) + (e.laserTelegraph > 0 ? 4 + Math.sin(time * 14) * 2 : 0);
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.75, -size * 0.8);
+    ctx.lineTo(-size * 0.35, 0);
+    ctx.lineTo(-size * 0.75, size * 0.8);
+    ctx.closePath();
+    ctx.strokeStyle = '#12151f';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = boss ? '#f43f5e' : ENEMY_COLORS[e.type];
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function drawFloatTexts(ctx, floatTexts) {

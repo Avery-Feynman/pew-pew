@@ -3,6 +3,7 @@
 export const STAGES = [
   {
     id: 1,
+    twist: 'kwek',
     short: 'S1 · BINONDO',
     name: 'ESKINITANG BINONDO',
     subtitle: 'BINONDO TWILIGHT ALLEY · 6:45 PM',
@@ -29,7 +30,10 @@ export const STAGES = [
       { x: 630, y: 440, w: 160, h: 30, type: 'glass', hp: 55 },
       { x: 630, y: 580, w: 160, h: 30, type: 'glass', hp: 55 },
       { x: 260, y: 700, w: 148, h: 78, type: 'crate', label: 'CARGO' },
-      { x: 980, y: 690, w: 175, h: 82, type: 'jeepney', label: 'QUIAPO - DIVISORIA' }
+      { x: 980, y: 690, w: 175, h: 82, type: 'jeepney', label: 'QUIAPO - DIVISORIA' },
+      // Kwek-kwek carts: shoot the LPG tank and everything nearby gets cooked
+      { x: 482, y: 352, w: 82, h: 54, type: 'kwek', hp: 40 },
+      { x: 868, y: 532, w: 82, h: 54, type: 'kwek', hp: 40 }
     ],
     waves: [
       { enemies: [{ type: 'thug', count: 5 }, { type: 'rusher', count: 2 }] },
@@ -38,6 +42,7 @@ export const STAGES = [
   },
   {
     id: 2,
+    twist: 'brownout',
     short: 'S2 · CLUB MNL',
     name: 'CLUB MANILA',
     subtitle: 'ELECTRIC COBALT VIP LOUNGE · 1:15 AM',
@@ -74,6 +79,7 @@ export const STAGES = [
   },
   {
     id: 3,
+    twist: 'wind',
     short: 'S3 · BGC ROOF',
     name: 'ROOFTOP HELIPAD',
     subtitle: 'BGC SKYLINE TOWER · 2:40 AM',

@@ -5,8 +5,13 @@ A mobile-first, neon-noir **John Wick-style** top-down action shooter starring *
 ## Features
 - **Mobile-First Twin-Stick Touch Controls**: Floating left-thumb movement (`TAKBO`), right-thumb aim + auto-fire (`TUTOK & PEW`), plus tactile thumb buttons for **Pokus (Bullet-Time)**, **Iwas (Dodge Roll)**, **Gun-Fu Takedowns**, **Active Reload (`KARGA`)**, and **Gun Throwing (`BATO`)**. Also supports Desktop `WASD` + Mouse!
 - **5 Weapons**: `9MM "Baba Yaga"`, Dragon's Breath Shotgun `"Sabog-Baga"`, Dual Micro-SMGs `"Ratratan"`, Indaun's signature **Suction Dart Special**, and No. 2 `"Ang Lapis"`.
-- **4 Manila Stages + Endless Survival**: *Eskinitang Neon (Binondo)*, *Club Manila*, *BGC Rooftop Helipad*, and *Continental Maynila* (featuring Boss **Don Carlo**).
+- **4 Manila Stages + Endless Survival**: *Eskinitang Binondo*, *Club Manila*, *BGC Rooftop Helipad*, and *Continental Maynila* (featuring Boss **Don Carlo**).
 - **Procedural Web Audio Synthwave & Foley**: Dynamic John Wick club bassline that low-passes and slows down in Bullet Time.
+
+- **Stage Twists**: exploding kwek-kwek carts (Binondo), brownouts (Club Manila), wind gusts that bend bullets (BGC rooftop).
+- **Checkpoints**: story deaths restart the current stage; the title screen offers *Ituloy* from the last stage reached.
+- **Score Card**: share an image of the run from the end screen.
+- **Voice Lines**: put `<id>.mp3` in `assets/voice/` and list the id in `js/voice.js`.
 
 ## Run Locally
 ```bash

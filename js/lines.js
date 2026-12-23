@@ -1,5 +1,7 @@
 // Memorable Tagalog one-liners & enemy banter for PEW PEW!
 
+import { hasVoice } from './voice.js';
+
 export const TAGALOG_LINES = {
   stageStart: [
     "Inyaaaa... trabaho na naman.",
@@ -137,6 +139,23 @@ export const TAGALOG_LINES = {
     "Bawal mandukot sa kanto ko, pre!",
     "SNATCHER BURADO! Indaun Approved justice!"
   ],
+  brownoutWarn: [
+    "Uy... kumukurap yung ilaw ah.",
+    "Huwag ngayon, please lang..."
+  ],
+  brownout: [
+    "BROWNOUT!! Kandila, kandila!",
+    "Brownout?! Buti may flashlight ako!"
+  ],
+  windWarn: [
+    "Uy, lumalakas ang hangin...",
+    "Teka, yung buhok ko!"
+  ],
+  kwekBoom: [
+    "SAYANG YUNG KWEK-KWEK!",
+    "Extra suka, extra sabog!",
+    "Luto na kayo, pre!"
+  ],
   petDog: [
     "Good boy, Bantay! +Pokus!",
     "John Wick rule: bawal galawin si Bantay!"
@@ -157,6 +176,9 @@ export const COMBO_RANKS = [
 ];
 
 export function pick(arr) {
+  // Lines Indaun has actually recorded come up more often
+  const voiced = arr.filter(hasVoice);
+  if (voiced.length && Math.random() < 0.55) return voiced[Math.floor(Math.random() * voiced.length)];
   return arr[Math.floor(Math.random() * arr.length)];
 }
 

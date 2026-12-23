@@ -251,6 +251,25 @@ html, body {
   box-shadow: 3px 3px 0 var(--ink);
 }
 
+.hazard-pill {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--sun);
+  border: 2.5px solid var(--ink);
+  border-radius: 99px;
+  padding: 3px 12px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.hazard-pill.live {
+  color: #fff;
+  background: var(--coral);
+}
+
 .divider-v {
   width: 2px;
   height: 22px;
@@ -407,7 +426,7 @@ html, body {
 /* Comic Tagalog Comms Banner */
 .comms-banner {
   position: absolute;
-  top: calc(70px + var(--sat));
+  top: calc(86px + var(--sat));
   left: calc(8px + var(--sal));
   max-width: min(290px, 68vw);
   background: var(--paper);
@@ -815,6 +834,15 @@ html, body {
   color: #fff;
 }
 
+.btn-throw {
+  background: #ffe4d6;
+  color: var(--tangerine-dark);
+}
+
+.btn-throw.cooling {
+  opacity: 0.45;
+}
+
 .btn-dodge {
   background: #fef9c3;
   color: var(--ink);
@@ -858,6 +886,10 @@ html, body {
 }
 
 .desktop-hint-bar.hidden-desktop { display: none; }
+
+@media (max-width: 1320px) {
+  .desktop-hint-bar { bottom: 80px; }
+}
 
 kbd {
   display: inline-block;
@@ -955,12 +987,13 @@ kbd {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* with margin:auto below: centers when it fits, scrolls from the top when it doesn't */
   justify-content: center;
   padding: calc(16px + var(--sat)) 16px calc(22px + var(--sab));
 }
 
 .title-content {
+  margin: auto;
   width: min(1040px, 100%);
   display: flex;
   flex-direction: column;
@@ -1136,6 +1169,18 @@ kbd {
   color: var(--ink);
 }
 
+.cta-btn.continue {
+  background: var(--lime);
+  color: var(--ink);
+  width: min(350px, 100%);
+  margin-bottom: 10px;
+}
+
+.cta-btn.share {
+  background: var(--sun);
+  color: var(--ink);
+}
+
 .highscore-chip {
   display: inline-flex;
   align-items: center;
@@ -1205,16 +1250,34 @@ kbd {
   .wave-val { font-size: 14px; }
   .combo-mult { font-size: 30px; }
   .hud-controls { display: flex; }
+  .comms-banner { top: calc(104px + var(--sat)); }
+  .cta-btn.continue { width: auto; }
 }
 
 @media (max-width: 520px) {
   .hud-center-cluster {
     position: absolute;
-    top: 62px;
+    top: 77px;
     left: 50%;
     transform: translateX(-50%);
   }
-  .comms-banner { top: calc(114px + var(--sat)); }
+  .comms-banner { top: calc(130px + var(--sat)); }
+  #hud:has(#hazard-pill:not(.hidden)) .comms-banner { top: calc(160px + var(--sat)); }
+  #hud:has(#boss-bar:not(.hidden)) .comms-banner { top: calc(176px + var(--sat)); }
+  #hud:has(#hazard-pill:not(.hidden)):has(#boss-bar:not(.hidden)) .comms-banner { top: calc(206px + var(--sat)); }
+  .vitals-stack { width: 126px; }
+  .stage-pill { font-size: 7.5px; }
+  .micro-label { white-space: nowrap; }
+  .touch-action-arc { bottom: calc(76px + var(--sab)); }
+  /* BATO stacks above KARGA so it never covers Indaun */
+  .touch-secondary-row { flex-wrap: wrap-reverse; justify-content: flex-end; width: 99px; }
+  .btn-throw { order: 3; }
+  .end-portrait-wrap { width: min(150px, 40vw); }
+  .end-card .modal-actions { flex-direction: row; flex-wrap: wrap; }
+  .end-card .cta-btn { flex: 1 1 100%; padding: 11px 10px; }
+  .end-card .cta-btn.ghost { flex: 1 1 40%; }
+  .end-card .cta-btn.ghost span { font-size: 13px; }
+  .reload-bar-wrap { bottom: calc(244px + var(--sab)); }
   .score-pill { padding: 3px 9px; gap: 7px; }
   .score-val { font-size: 13px; }
   .wave-val { font-size: 11px; }
@@ -1229,12 +1292,14 @@ kbd {
 .modal-screen {
   background: rgba(18, 21, 31, 0.78);
   backdrop-filter: blur(6px);
+  align-items: flex-start;
   padding: 16px;
   overflow-y: auto;
   touch-action: pan-y;
 }
 
 .modal-card {
+  margin: auto;
   background: var(--paper);
   color: var(--ink);
   border: 3.5px solid var(--ink);
@@ -1370,3 +1435,30 @@ kbd {
 @media (min-width: 720px) {
   .modal-actions { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ==================== SCORE CARD ==================== */
+#screen-share { z-index: 50; }
+
+.share-card { padding: 16px; width: min(400px, 100%); }
+
+.share-card img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 58vh;
+  margin: 0 auto 10px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  -webkit-touch-callout: default;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
+.share-hint {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.share-card .cta-btn { align-items: center; text-decoration: none; padding: 10px 14px; }
