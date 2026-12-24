@@ -8,6 +8,7 @@ import { renderGame, ENEMY_COLORS } from './renderer.js';
 import { makeScoreCard, GAME_URL } from './sharecard.js';
 import { countPlay } from './counter.js';
 import { komiks, FINISHER, WORDS } from './komiks.js';
+import { drawCover } from './cover.js';
 import { moments, showPage, stopPage } from './komikspage.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -54,6 +55,9 @@ const el = {
   ammoPips: document.getElementById('ammo-pips'),
   weaponSlots: document.getElementById('weapon-slots'),
   titleHighscore: document.getElementById('title-highscore'),
+  coverBest: document.getElementById('cover-best'),
+  screenHow: document.getElementById('screen-how'),
+  playLabel: document.getElementById('play-label'),
   touchLayer: document.getElementById('touch-layer'),
   desktopHint: document.getElementById('desktop-hint-bar'),
   moveZone: document.getElementById('move-zone'),
@@ -114,13 +118,18 @@ const RANK_SCORES = { story: [130000, 100000, 60000, 25000], endless: [300000, 1
 const CHECKPOINT_KEY = 'pew_pew_checkpoint_v1';
 const STORAGE_KEY = 'pew_pew_indaun_highscore_v1';
 let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
-el.titleHighscore.textContent = highScore.toLocaleString();
+showBest();
+
+function showBest() {
+  el.titleHighscore.textContent = highScore.toLocaleString();
+  el.coverBest.classList.toggle('hidden', !highScore);
+}
 
 function saveHighScore() {
   if (state.score <= highScore) return;
   highScore = state.score;
   localStorage.setItem(STORAGE_KEY, String(highScore));
-  el.titleHighscore.textContent = highScore.toLocaleString();
+  showBest();
 }
 
 // Detect mobile / touch-first device (still toggleable on desktop!)
@@ -319,6 +328,7 @@ function clearSavedCheckpoint() {
 function refreshContinueButton() {
   const cp = loadSavedCheckpoint();
   el.btnContinue.classList.toggle('hidden', !cp);
+  el.playLabel.textContent = cp ? 'MULA SA SIMULA' : 'TARA, PUTUKAN NA!';
   if (cp) el.continueLabel.textContent = `STAGE ${cp.stageIndex + 1} · ${STAGES[cp.stageIndex].name} · ${Number(cp.score).toLocaleString()} PTS`;
 }
 
@@ -2832,6 +2842,14 @@ function bindTap(node, fn) {
 
 document.getElementById('btn-play').addEventListener('click', () => startGame('story'));
 document.getElementById('btn-endless').addEventListener('click', () => startGame('endless'));
+document.getElementById('btn-how').addEventListener('click', () => {
+  el.screenHow.classList.remove('hidden');
+  document.getElementById('btn-how-close').focus({ preventScroll: true });
+});
+const closeHow = () => el.screenHow.classList.add('hidden');
+document.getElementById('btn-how-close').addEventListener('click', closeHow);
+el.screenHow.addEventListener('click', (ev) => { if (ev.target === el.screenHow) closeHow(); });
+window.addEventListener('keydown', (ev) => { if (ev.code === 'Escape') closeHow(); });
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 document.getElementById('btn-restart-pause').addEventListener('click', () => startGame(state.mode));
 document.getElementById('btn-menu-pause').addEventListener('click', backToMenu);
@@ -2864,6 +2882,7 @@ function loop(ts) {
   if (state.screen === 'playing') {
     update(rawDt);
   }
+  if (state.screen === 'title') drawCover(ts, state.width, state.height, state.dpr);
   if (state.stage && state.player) {
     renderGame(ctx, state, state.width, state.height);
     if (moments.want.length) snapMoments();

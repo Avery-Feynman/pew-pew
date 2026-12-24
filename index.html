@@ -212,73 +212,46 @@
       <div class="center-banner-quote" id="center-banner-quote">"Kape muna sana ako eh..."</div>
     </div>
 
-    <!-- ==================== MOBILE-FIRST GRAPHIC-NOVEL TITLE SCREEN ==================== -->
+    <!-- ==================== TITLE SCREEN: A KOMIKS COVER ==================== -->
     <div id="screen-title" class="overlay-screen">
-      <div class="title-bg-pattern"></div>
-      <div class="title-scroll">
-        <div class="title-content">
-          <div class="title-hero-showcase">
-            <div class="hero-card">
-              <img id="title-hero-img" src="assets/indaun-approved.jpg" alt="Indaun" />
-              <div class="approved-ribbon">INDAUN APPROVED ✓</div>
-              <div class="hero-quote-bubble">"Walang personalan, trabaho lang... PEW PEW!"</div>
-            </div>
+      <canvas id="cover-art" role="img" aria-label="Si Indaun, naka-headphones, may dart sa noo"></canvas>
+      <div class="cover">
+        <header class="cover-head">
+          <h1 class="game-logo"><span class="logo-pew1">PEW</span> <span class="logo-pew2">PEW</span></h1>
+          <p class="cover-strip">INDAUN: ANG BABA YAGA NG MAYNILA</p>
+        </header>
+        <!-- A joke, not a statistic: keep the CHAR! next to the number -->
+        <p class="cover-burst"><strong>42,069</strong> na ang naglaro! <em>CHAR!</em></p>
+        <div class="cover-foot">
+          <p class="cover-caption">Kape lang sana ang gusto niya.</p>
+          <button id="btn-continue" class="cta-btn continue hidden">
+            <span>ITULOY ANG LABAN</span>
+            <small id="continue-label">STAGE 2</small>
+          </button>
+          <button id="btn-play" class="cta-btn primary"><span id="play-label">TARA, PUTUKAN NA!</span></button>
+          <div class="cover-links">
+            <button id="btn-endless">SURVIVAL</button>
+            <button id="btn-how">PAANO MAGLARO?</button>
           </div>
-
-          <div class="title-main-col">
-            <div class="eyebrow-pill">⚡ PINOY KOMIKS · JOHN WICK ACTION</div>
-            <h1 class="game-logo">
-              <span class="logo-pew1">PEW</span>
-              <span class="logo-pew2">PEW</span>
-            </h1>
-            <div class="logo-subtitle">INDAUN: <span>ANG BABA YAGA NG MAYNILA</span></div>
-            <p class="title-pitch">
-              Sino ba kasing nag-istorbo sa chill ni <strong>Indaun</strong>? Hawakan ang <strong>PUTOK</strong> button, gumamit ng <strong>Pokus</strong> slow-mo, gun-fu takedowns, at dart sa noo — linisin ang Maynila!
-            </p>
-
-            <button id="btn-continue" class="cta-btn continue hidden">
-              <span>▶ ITULOY ANG LABAN</span>
-              <small id="continue-label">STAGE 2</small>
-            </button>
-            <div class="title-actions">
-              <button id="btn-play" class="cta-btn primary">
-                <span>🔥 TARA, PUTUKAN NA!</span>
-                <small>STORY MODE · 4 MANILA STAGES + BOSS</small>
-              </button>
-              <button id="btn-endless" class="cta-btn secondary">
-                <span>💀 CONTINENTAL SURVIVAL</span>
-                <small>ENDLESS WAVES · HIGH SCORE</small>
-              </button>
-            </div>
-
-            <div class="chip-row">
-              <div class="highscore-chip">
-                <span>🏆 PINAKAMATAAS NA SCORE</span>
-                <strong id="title-highscore">0</strong>
-              </div>
-              <!-- A joke, not a statistic: keep the CHAR! next to the number -->
-              <div class="highscore-chip players-chip" id="players-chip">
-                <span>🎮</span>
-                <strong>42,069</strong>
-                <span>NA ANG NAGLARO!</span>
-                <strong class="char">CHAR!</strong>
-              </div>
-            </div>
-
-            <div class="controls-card">
-              <div class="controls-title">📱 TOUCHSCREEN &amp; DESKTOP READY</div>
-              <div class="controls-grid">
-                <div><strong>Left Thumb</strong> Takbo (360°)</div>
-                <div><strong>🔫 PUTOK / Right Stick</strong> Tutok &amp; Baril</div>
-                <div><strong>⚡ POKUS</strong> Markahan sila, bitawan: TULOG LAHAT!</div>
-                <div><strong>💨 IWAS</strong> Invulnerable Dodge Roll</div>
-                <div><strong>👊 GUN-FU</strong> Close Finisher / Kunin Baril</div>
-                <div><strong>🔄 KARGA</strong> Active Reload (Orange Zone!)</div>
-                <div><strong>🤾 BATO</strong> Ihagis ang Baril, Hilo Kalaban</div>
-              </div>
-            </div>
-          </div>
+          <p class="cover-best hidden" id="cover-best">BEST MO: <strong id="title-highscore">0</strong></p>
         </div>
+      </div>
+    </div>
+
+    <!-- ==================== HOW TO PLAY ==================== -->
+    <div id="screen-how" class="overlay-screen modal-screen hidden" role="dialog" aria-label="Paano maglaro">
+      <div class="modal-card how-card">
+        <h2 class="modal-title">PAANO MAGLARO</h2>
+        <dl class="how-list">
+          <div><dt>TAKBO</dt><dd>Kaliwang hinlalaki <kbd>WASD</kbd></dd></div>
+          <div><dt>PUTOK</dt><dd>Hawakan lang <kbd>Click</kbd></dd></div>
+          <div class="star"><dt>POKUS</dt><dd>Bumabagal ang oras at namamarkahan sila. Pagtapos, tulog lahat! <kbd>Shift</kbd></dd></div>
+          <div class="star"><dt>GUN-FU</dt><dd>Lumapit, tapos pindutin. Isang bagsak! <kbd>E</kbd></dd></div>
+          <div><dt>IWAS</dt><dd>Gulong, di ka tatamaan <kbd>Space</kbd></dd></div>
+          <div><dt>KARGA</dt><dd>Pindutin ulit sa orange para sa crit <kbd>R</kbd></dd></div>
+          <div><dt>BATO</dt><dd>Ihagis ang baril, hilo sila <kbd>G</kbd></dd></div>
+        </dl>
+        <button id="btn-how-close" class="cta-btn primary"><span>GETS!</span></button>
       </div>
     </div>
 
