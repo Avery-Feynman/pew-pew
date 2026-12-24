@@ -36,6 +36,9 @@
     <!-- Bullet-Time & Hit Vignette Overlay -->
     <div id="fx-overlay"></div>
 
+    <!-- Komiks layer: cut-in panels, sound words, Pokus marks -->
+    <canvas id="komiks-canvas"></canvas>
+
     <!-- ==================== IN-GAME MOBILE-FIRST HUD ==================== -->
     <div id="hud" class="hidden">
       <!-- Top Bar: Compact Portrait + Vitals + Score + Controls -->
@@ -223,7 +226,7 @@
           </div>
 
           <div class="title-main-col">
-            <div class="eyebrow-pill">⚡ MANILA STREET-POP · JOHN WICK ACTION</div>
+            <div class="eyebrow-pill">⚡ PINOY KOMIKS · JOHN WICK ACTION</div>
             <h1 class="game-logo">
               <span class="logo-pew1">PEW</span>
               <span class="logo-pew2">PEW</span>
@@ -267,7 +270,7 @@
               <div class="controls-grid">
                 <div><strong>Left Thumb</strong> Takbo (360°)</div>
                 <div><strong>🔫 PUTOK / Right Stick</strong> Tutok &amp; Baril</div>
-                <div><strong>⚡ POKUS</strong> Slow-Mo Bullet Time</div>
+                <div><strong>⚡ POKUS</strong> Markahan sila, bitawan: TULOG LAHAT!</div>
                 <div><strong>💨 IWAS</strong> Invulnerable Dodge Roll</div>
                 <div><strong>👊 GUN-FU</strong> Close Finisher / Kunin Baril</div>
                 <div><strong>🔄 KARGA</strong> Active Reload (Orange Zone!)</div>
@@ -304,6 +307,7 @@
               <source src="assets/indaun-sigh.mp4" type="video/mp4" />
             </video>
             <div class="end-stamp" id="end-stamp">INDAUN APPROVED!</div>
+            <canvas id="end-page" role="img" aria-label="Komiks ng laban mo"></canvas>
           </div>
         </div>
         <div class="end-info-col">
@@ -335,7 +339,7 @@
       <img id="share-img" alt="Score card ni Indaun" />
       <p class="share-hint">Pindutin nang matagal ang larawan para i-save, o:</p>
       <div class="modal-actions">
-        <a id="btn-share-save" class="cta-btn primary" download="pewpew-score.jpg"><span>I-SAVE</span></a>
+        <a id="btn-share-save" class="cta-btn primary" download="pewpew-komiks.jpg"><span>I-SAVE</span></a>
         <button id="btn-share-link" class="cta-btn secondary"><span id="share-link-label">KOPYAHIN ANG LINK</span></button>
         <button id="btn-share-close" class="cta-btn ghost"><span>ISARA</span></button>
       </div>

@@ -386,6 +386,56 @@ class SoundEngine {
     src.stop(now + 0.11);
   }
 
+  // ---------- Komiks cut-ins ----------
+  noiseSweep(from, to, secs, vol, type = 'bandpass', at = 0) {
+    const now = this.ctx.currentTime + at;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(from, now);
+    f.frequency.exponentialRampToValueAtTime(to, now + secs);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + secs);
+    src.connect(f); f.connect(g); g.connect(this.sfxGain);
+    src.start(now); src.stop(now + secs + 0.02);
+  }
+
+  tone(type, from, to, secs, vol, at = 0) {
+    const now = this.ctx.currentTime + at;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, now);
+    osc.frequency.exponentialRampToValueAtTime(to, now + secs);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + secs);
+    osc.connect(g); g.connect(this.sfxGain);
+    osc.start(now); osc.stop(now + secs + 0.02);
+  }
+
+  komiks(kind, n = 0) {
+    if (kind === 'silence' || kind === 'music') { // the music drops out for the finisher
+      if (this.ctx) this.musicGain.gain.setTargetAtTime(kind === 'music' && this.musicEnabled ? 0.24 : 0, this.ctx.currentTime, 0.03);
+      return;
+    }
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (kind === 'panel') { this.noiseSweep(700, 4200, 0.16, 0.5); this.tone('sine', 150, 42, 0.3, 0.6, 0.1); }
+    if (kind === 'boss') { // low brass stab
+      for (const [f, v] of [[55, 0.34], [82.4, 0.24], [110, 0.16], [116.5, 0.12]]) this.tone('sawtooth', f, f * 0.97, 1.0, v);
+      this.tone('sine', 110, 26, 0.7, 0.8); this.noiseSweep(2600, 200, 0.3, 0.45);
+    }
+    if (kind === 'thump') { this.tone('sine', 170 - n * 8, 48, 0.13, 0.6); this.noiseSweep(1800, 500, 0.05, 0.28); }
+    if (kind === 'stamp') { this.tone('sine', 120, 30, 0.35, 0.8); this.noiseSweep(3000, 300, 0.12, 0.5); }
+    if (kind === 'mark') { this.tone('square', 620 * Math.pow(1.122, n * 2), 640 * Math.pow(1.122, n * 2), 0.07, 0.13); this.tone('triangle', 1240 * Math.pow(1.122, n * 2), 1240, 0.1, 0.12, 0.03); }
+    if (kind === 'eyes') { this.tone('sine', 3100, 2900, 0.5, 0.16); this.tone('sine', 4650, 4500, 0.35, 0.08); this.tone('sine', 95, 38, 0.5, 0.75); }
+    if (kind === 'slash') { this.noiseSweep(5200, 1500, 0.1, 0.42, 'highpass'); this.tone('triangle', 900 + n * 90, 240, 0.09, 0.16); }
+    if (kind === 'drop') { this.playExplosion(); this.tone('sine', 120, 28, 0.55, 0.85); this.noiseSweep(3200, 300, 0.22, 0.5); }
+  }
+
   playExplosion() {
     if (!this.sfxEnabled) return;
     this.init();

@@ -7,6 +7,8 @@ import { STAGES } from './stages.js';
 import { renderGame, ENEMY_COLORS } from './renderer.js';
 import { makeScoreCard, GAME_URL } from './sharecard.js';
 import { countPlay } from './counter.js';
+import { komiks, FINISHER, WORDS } from './komiks.js';
+import { moments, showPage, stopPage } from './komikspage.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -63,6 +65,7 @@ const el = {
   aimBase: document.getElementById('aim-stick-base'),
   aimNub: document.getElementById('aim-stick-nub'),
   tbtnFocus: document.getElementById('tbtn-focus'),
+  tbtnFocusLabel: document.querySelector('#tbtn-focus .tbtn-label'),
   tbtnDodge: document.getElementById('tbtn-dodge'),
   tbtnTakedown: document.getElementById('tbtn-takedown'),
   tbtnTakedownLabel: document.getElementById('tbtn-takedown-label'),
@@ -73,6 +76,8 @@ const el = {
   btnMusic: document.getElementById('btn-music'),
   btnSfx: document.getElementById('btn-sfx'),
   btnPause: document.getElementById('btn-pause'),
+  endCard: document.querySelector('.end-card'),
+  endPage: document.getElementById('end-page'),
   endImg: document.getElementById('end-img'),
   endVideo: document.getElementById('end-video'),
   endStamp: document.getElementById('end-stamp'),
@@ -130,6 +135,9 @@ const state = {
   dpr: Math.min(window.devicePixelRatio || 1, 2),
   time: 0,
   hitstop: 0,
+  lastRattle: -9,
+  quiet: false,
+  striking: false,
   bulletTime: false,
   bulletTimeToggle: false,
   focusSpent: false, // Pokus ran dry while Shift/RMB is held; must be released before it can restart
@@ -205,6 +213,7 @@ function createPlayer(x, y) {
     dodgeCooldown: 0,
     takedownCooldown: 0,
     throwCooldown: 0,
+    finisherCooldown: 0,
     dodgeDirX: 1,
     dodgeDirY: 0,
     invulnTimer: 0,
@@ -231,6 +240,7 @@ function handleResize() {
   canvas.width = Math.floor(state.width * dpr);
   canvas.height = Math.floor(state.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  komiks.resize(state.width, state.height, dpr);
 
   // Mobile-first tactical zoom: wide, clear arena view on portrait & landscape phones!
   const minDim = Math.min(state.width, state.height);
@@ -333,6 +343,9 @@ function startGame(mode = 'story', cp = null) {
   handleResize();
   sound.init();
   sound.startMusic();
+  sound.komiks('music');
+  moments.reset();
+  stopPage();
   state.mode = mode;
   state.screen = 'playing';
   state.victory = false;
@@ -379,6 +392,7 @@ function loadStage(index, freshPlayer = false, cp = null) {
   state.floatTexts = [];
   state.bubbles = [];
   state.thrownGuns = [];
+  komiks.reset();
   state.takedownTarget = null;
   state.nearbyPickup = null;
   state.hazard = { phase: 'idle', timer: 7, dir: 1, dark: 0, wind: 0 };
@@ -471,12 +485,25 @@ function spawnCurrentWave() {
 
   if (waveSpec.isBossWave) {
     el.bossBar.classList.remove('hidden');
-    sayLine('DON CARLO', TAGALOG_LINES.bossIntro[0].replace('DON CARLO: ', ''), true);
-    setTimeout(() => {
-      if (state.screen === 'playing') {
-        sayLine('INDAUN', TAGALOG_LINES.bossIntro[1].replace('INDAUN: ', ''), false, true);
+    el.centerBanner.classList.add('hidden');
+    el.commsBanner.classList.add('hidden');
+    state.bannerTimer = state.commsTimer = 0;
+    state.bubbles = [];
+    state.bulletTime = state.bulletTimeToggle = false;
+    komiks.clearMarks();
+    sound.setBulletTime(false);
+    el.fxOverlay.classList.remove('bullet-time');
+    sound.komiks('silence');
+    komiks.playBoss({
+      onBeat: (n) => sound.komiks(n === 2 ? 'boss' : n === 3 ? 'panel' : 'stamp'),
+      onEnd: () => {
+        sound.komiks('music');
+        sound.komiks('drop');
+        addCameraShake(20);
+        state.player.invulnTimer = 0.8;
+        komiks.word(state.camera.x, state.camera.y - 60, 'LABAN!!', { size: 120, color: YELLOW, life: 1, burst: TANGERINE });
       }
-    }, 2200);
+    });
   } else {
     el.bossBar.classList.add('hidden');
     if (state.enemies.length > 0 && Math.random() < 0.85) {
@@ -585,7 +612,7 @@ function spawnMedkit(x, y) {
 // ==================== COMBAT ACTIONS ====================
 function tryShoot() {
   const p = state.player;
-  if (!p || p.dodgeTimer > 0 || p.fireCooldown > 0) return;
+  if (!p || komiks.cine || p.dodgeTimer > 0 || p.fireCooldown > 0) return;
   const w = WEAPONS[p.weaponId];
   const inv = p.inventory[p.weaponId];
 
@@ -663,6 +690,12 @@ function tryShoot() {
     });
   }
 
+  if (w.id === 'shotgun') komiks.word(p.x + Math.cos(p.angle) * 70, p.y + Math.sin(p.angle) * 70, pick(WORDS.shotgun), { size: 36, color: TANGERINE, life: 0.4 });
+  if (w.id === 'smg' && komiks.clock - state.lastRattle > 1.2) {
+    state.lastRattle = komiks.clock;
+    komiks.word(p.x + Math.cos(p.angle) * 80, p.y + Math.sin(p.angle) * 80, pick(WORDS.smg), { size: 32, color: '#f7f2e7', life: 0.7 });
+  }
+
   // Punchy muzzle blast sparks!
   spawnSparks(mx, my, p.angle, w.incendiary ? 12 : 8, w.color);
 
@@ -734,7 +767,7 @@ function finishReload(perfect = false) {
 
 function triggerDodge() {
   const p = state.player;
-  if (!p || p.dodgeTimer > 0 || p.dodgeCooldown > 0) return;
+  if (!p || komiks.skip() || p.dodgeTimer > 0 || p.dodgeCooldown > 0) return;
 
   let dx = 0, dy = 0;
   if (Math.abs(state.touch.moveX) > 0.1 || Math.abs(state.touch.moveY) > 0.1) {
@@ -758,6 +791,7 @@ function triggerDodge() {
   p.invulnTimer = 0.3;
   sound.playDodge();
   spawnRing(p.x, p.y, '#ff9a2e', 34);
+  komiks.word(p.x - p.dodgeDirX * 30, p.y - p.dodgeDirY * 30, pick(WORDS.dodge), { size: 26, color: '#8ef6ff', life: 0.38 });
 
   if (Math.random() < 0.32) {
     addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.dodge), true);
@@ -785,7 +819,7 @@ function findTakedownSpot(p, e) {
 
 function triggerGunFuOrPickup() {
   const p = state.player;
-  if (!p) return;
+  if (!p || komiks.skip()) return;
 
   // Priority 1: Close-range John Wick Gun-Fu Takedown!
   if (state.takedownTarget) {
@@ -795,24 +829,39 @@ function triggerGunFuOrPickup() {
     // Dash straight into the enemy, but never into glass or a prop!
     const spot = findTakedownSpot(p, e);
     if (spot) { p.x = spot.x; p.y = spot.y; }
-    p.invulnTimer = 0.35;
-    state.hitstop = 0.065;
-    addCameraShake(16);
-    sound.playTakedown();
-    spawnRing(e.x, e.y, '#ffd166', 54);
-    spawnSparks(e.x, e.y, p.angle, 18, '#ffd166');
+    p.invulnTimer = 0.45;
+    p.angle = Math.atan2(e.y - p.y, e.x - p.x);
 
-    if (e.type === 'boss') {
-      damageEnemy(e, 140, true, 'GUN-FU!');
+    // Freeze on the strike (with a komiks panel when it's earned), then the hit lands
+    const boss = e.type === 'boss';
+    const line = boss ? 'RAAAH!' : pick(TAGALOG_LINES.takedown);
+    const panel = komiks.wantsPanel(boss, state.combo + 1);
+    if (panel) {
+      sound.komiks('panel');
+      sound.playVoice(line, true);
+      state.bubbles = [];
+      el.commsBanner.classList.add('hidden');
     } else {
-      damageEnemy(e, 9999, true, 'GUN-FU!');
+      sayLine('INDAUN', line, false, true);
     }
+    moments.ask('takedown', (boss ? 100 : 0) + state.combo, [p, e], { line: boss ? 'RAAAH!' : line });
+    komiks.playTakedown({ target: e, line, panel, onEnd: () => {
+      sound.playTakedown();
+      addCameraShake(panel ? 24 : 16);
+      state.hitstop = 0.05;
+      spawnRing(e.x, e.y, '#ffd166', 54);
+      spawnSparks(e.x, e.y, p.angle, 18, '#ffd166');
+      komiks.word(e.x, e.y, pick(WORDS.heavy), { size: panel ? 92 : 60, color: YELLOW, life: panel ? 0.85 : 0.6, burst: panel ? RED : null });
+      state.striking = true; // the big word is already up
+      damageEnemy(e, boss ? 140 : 9999, true, 'GUN-FU!');
+      state.striking = false;
+      updateHUD();
+    } });
 
     // John Wick adrenaline heal + focus refill!
     p.hp = Math.min(p.maxHp, p.hp + 15);
     p.focus = Math.min(p.maxFocus, p.focus + 30);
     state.takedowns++;
-    sayLine('INDAUN', e.type === 'boss' ? 'RAAAH!' : pick(TAGALOG_LINES.takedown), false, true);
     pulsePortrait('hyped', 'GUN-FU');
     updateHUD();
     return;
@@ -831,7 +880,7 @@ function triggerGunFuOrPickup() {
 
 function triggerGunThrow() {
   const p = state.player;
-  if (!p || p.throwCooldown > 0) return;
+  if (!p || komiks.cine || p.throwCooldown > 0) return;
   p.throwCooldown = THROW_COOLDOWN;
   sound.playDodge();
   state.thrownGuns.push({
@@ -853,7 +902,7 @@ function toggleBulletTime(forceState = null) {
   const p = state.player;
   if (!p) return;
   const next = forceState !== null ? forceState : !state.bulletTimeToggle;
-  if (next && p.focus < 14) return;
+  if (next && (p.focus < 14 || komiks.cine)) return;
   if (next !== state.bulletTimeToggle) {
     state.bulletTimeToggle = next;
     sound.playBulletTimeToggle(next);
@@ -907,7 +956,7 @@ function damageEnemy(e, dmg, isCrit = false, customLabel = null) {
 
   if (isCrit) {
     state.crits++;
-    addFloatText(e.x, e.y - 26, customLabel || `CRIT ${Math.round(dmg)}!`, '#ffd166', true);
+    if (!QUIET_LABELS.has(customLabel)) addFloatText(e.x, e.y - 26, customLabel || `CRIT ${Math.round(dmg)}!`, '#ffd166', true);
     if (!customLabel && Math.random() < 0.28) {
       sayLine('INDAUN', pick(TAGALOG_LINES.crit), false, true);
     }
@@ -922,10 +971,20 @@ function damageEnemy(e, dmg, isCrit = false, customLabel = null) {
     state.hitstop = 0.08;
     addCameraShake(18);
     spawnRing(e.x, e.y, '#ff2a85', 90);
-    sayLine('DON CARLO', TAGALOG_LINES.bossPhase2[0].replace('DON CARLO: ', ''), true);
-    setTimeout(() => {
-      if (state.screen === 'playing') sayLine('INDAUN', TAGALOG_LINES.bossPhase2[1].replace('INDAUN: ', ''), false, true);
-    }, 1900);
+    // Let the hit's own words clear, then cut to his face
+    komiks.next = { wait: 0.6, run: () => {
+      if (!state.enemies.includes(e)) return;
+      sound.komiks('panel');
+      sound.komiks('boss');
+      state.bubbles = [];
+      komiks.playBossPanel({ target: e, line: 'TAMA NA! LABAS ANG MINIGUN!!', onEnd: () => {
+        addCameraShake(22);
+        state.player.invulnTimer = 0.5;
+        spawnRing(e.x, e.y, '#ff2a85', 120);
+        komiks.word(e.x, e.y, 'BRRRRT!', { size: 80, color: YELLOW, life: 0.9, burst: RED });
+        sayLine('INDAUN', TAGALOG_LINES.bossPhase2[1].replace('INDAUN: ', ''), false, true);
+      } });
+    } };
     // Reinforcements!
     spawnEnemy('rusher');
     spawnEnemy('smg');
@@ -942,6 +1001,7 @@ function killEnemy(e) {
 
   state.kills++;
   state.combo++;
+  if (e.type === 'boss' || state.combo >= state.maxCombo) moments.ask('kill', state.combo, [e]);
   state.maxCombo = Math.max(state.maxCombo, state.combo);
   state.comboTimer = 4.2;
 
@@ -951,6 +1011,9 @@ function killEnemy(e) {
 
   // Refill Focus on kill!
   state.player.focus = Math.min(state.player.maxFocus, state.player.focus + 14);
+
+  if (e.type === 'boss') komiks.word(e.x, e.y, 'BAGSAK!!', { size: 110, color: YELLOW, life: 1.3, burst: RED });
+  else if (!state.quiet && !state.striking) komiks.word(e.x, e.y, pick(WORDS.hit), { size: Math.min(56, 34 + state.combo * 3), color: state.combo >= 5 ? TANGERINE : YELLOW });
 
   sound.playKill(state.combo);
   state.hitstop = Math.max(state.hitstop, e.type === 'boss' ? 0.14 : 0.032);
@@ -1018,7 +1081,7 @@ function detonateSuctionDart(e) {
   spawnRing(e.x, e.y, '#ff2a55', 110);
   spawnSparks(e.x, e.y, 0, 22, '#ffd166');
   addDecal({ type: 'scorch', x: e.x, y: e.y, r: 44, alpha: 0.72 });
-  addFloatText(e.x, e.y - 36, 'DART BOOM!!', '#ff2a55', true);
+  komiks.word(e.x, e.y, 'KABUM!', { size: 58, color: YELLOW, life: 0.7, burst: RED });
 
   // Shockwave damages nearby syndicate enemies!
   for (const other of [...state.enemies]) {
@@ -1047,7 +1110,7 @@ function explodeKwekCart(o) {
     addDecal({ type: 'fishball', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 4 + Math.random() * 2, alpha: 1 });
     state.particles.push({ x, y, vx: Math.cos(a) * d * 4, vy: Math.sin(a) * d * 4, size: 5, color: '#ff8a1f', life: 0.3, maxLife: 0.3 });
   }
-  addFloatText(x, y - 34, 'KWEK-KWEK BOOM!', '#ff8a1f', true);
+  komiks.word(x, y, pick(WORDS.boom), { size: 88, color: YELLOW, life: 0.95, burst: TANGERINE });
 
   let hit = 0;
   for (const e of [...state.enemies]) {
@@ -1150,9 +1213,134 @@ function lineOfSight(x1, y1, x2, y2) {
   return true;
 }
 
+// ==================== POKUS FINISHER ====================
+// While Pokus is on, enemies in Indaun's sights get marked. When it ends, every marked one drops at once.
+const YELLOW = '#ffd62e', TANGERINE = '#ff5a1f', RED = '#ff2f3f';
+const QUIET_LABELS = new Set(['GUN-FU!', 'DART BOOM!', 'TULOG!']); // komiks lettering already says it
+
+function canMark(e, p) {
+  if (komiks.marks.includes(e) || Math.hypot(e.x - p.x, e.y - p.y) > FINISHER.range) return false;
+  const { camera: c, width, height } = state;
+  if (Math.abs(e.x - c.x) * c.zoom > width / 2 - 12 || Math.abs(e.y - c.y) * c.zoom > height / 2 - 12) return false;
+  return lineOfSight(p.x, p.y, e.x, e.y);
+}
+
+function findMarkTarget(p) {
+  // Phones without the aim stick: nearest unmarked enemy, one after another. Otherwise: whoever Indaun is aiming at.
+  const auto = state.touchEnabled && state.touch.aimId === null;
+  let best = null, bestScore = Infinity;
+  for (const e of state.enemies) {
+    if (!canMark(e, p)) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const off = Math.abs(angleDiff(p.angle, Math.atan2(e.y - p.y, e.x - p.x)));
+    if (!auto && off > 0.13 + (e.radius + 14) / Math.max(d, 60)) continue;
+    const score = auto ? d : off;
+    if (score < bestScore) { bestScore = score; best = e; }
+  }
+  return best;
+}
+
+// Returns true when a finisher has just taken over the screen
+function updateFinisher(p, rawDt) {
+  p.finisherCooldown = Math.max(0, p.finisherCooldown - rawDt);
+  komiks.marks = komiks.marks.filter(e => state.enemies.includes(e));
+  const enough = komiks.marks.length > 0 && komiks.marks.length >= Math.min(2, state.enemies.length);
+
+  el.tbtnFocus.classList.toggle('finisher-ready', p.finisherCooldown <= 0);
+  el.tbtnFocus.classList.toggle('finish-now', state.bulletTime && enough);
+  el.tbtnFocusLabel.textContent = state.bulletTime && enough ? `TULOG x${komiks.marks.length}` : 'POKUS';
+
+  if (state.bulletTime) {
+    if (p.finisherCooldown > 0 || komiks.marks.length >= FINISHER.maxMarks) { komiks.aimMark = null; return false; }
+    const target = findMarkTarget(p);
+    if (target !== komiks.aimMark) { komiks.aimMark = target; komiks.aimT = 0; }
+    if (target) {
+      komiks.aimT += rawDt;
+      if (komiks.aimT >= FINISHER.markTime) {
+        sound.komiks('mark', komiks.marks.length);
+        if (navigator.vibrate) navigator.vibrate(12);
+        komiks.marks.push(target);
+        komiks.aimMark = null;
+      }
+    }
+    return false;
+  }
+
+  if (!enough) { komiks.clearMarks(); return false; }
+  startFinisher(p);
+  return true;
+}
+
+function startFinisher(p) {
+  // Cut from one to the next nearest, so the slash reads as a single path
+  const left = [...komiks.marks], marks = [];
+  let at = p;
+  while (left.length) {
+    left.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+    marks.push(at = left.shift());
+  }
+  komiks.clearMarks();
+  p.finisherCooldown = FINISHER.cooldown;
+  state.bubbles = [];
+  el.commsBanner.classList.add('hidden');
+  sound.setBulletTime(false);
+  el.fxOverlay.classList.remove('bullet-time');
+  el.tbtnFocus.classList.remove('active', 'finish-now', 'finisher-ready');
+  el.tbtnFocusLabel.textContent = 'POKUS';
+  sound.komiks('silence');
+
+  moments.ask('finisher', marks.length, [p, ...marks]);
+  komiks.playFinisher({
+    marks, player: p,
+    onEyes: () => sound.komiks('eyes'),
+    onStrike: (e, i) => {
+      sound.komiks('slash', i);
+      const a = Math.atan2(e.y - p.y, e.x - p.x);
+      p.ghosts.push({ x: e.x - Math.cos(a) * 34, y: e.y - Math.sin(a) * 34, angle: a, weaponId: p.weaponId, alpha: 1.5, stepPhase: i });
+    },
+    onEnd: () => {
+      sound.komiks('music');
+      sound.komiks('drop');
+      if (navigator.vibrate) navigator.vibrate(60);
+      const lettered = [];
+      state.striking = state.quiet = true; // no chatter over the big moment
+      for (const e of marks) {
+        const boss = e.type === 'boss';
+        spawnRing(e.x, e.y, '#ffd166', 70);
+        spawnSparks(e.x, e.y, Math.random() * 6.28, 12, '#ffd166');
+        // Neighbours share one word so the lettering never piles up
+        const gap = 215 / state.camera.zoom;
+        if (!lettered.some(o => Math.hypot(o.x - e.x, (o.y - e.y) * 1.6) < gap)) {
+          lettered.push(e);
+          komiks.word(e.x, e.y, WORDS.heavy[(lettered.length + marks.length) % WORDS.heavy.length], { size: 62, color: YELLOW, life: 0.95, burst: RED });
+        }
+        damageEnemy(e, boss ? FINISHER.bossDamage : 9999, true, 'TULOG!');
+      }
+      state.striking = state.quiet = false;
+      p.focus = 0; // it costs the whole Pokus bar
+      p.invulnTimer = 0.8;
+      addCameraShake(28);
+      state.hitstop = 0.09;
+      komiks.word(p.x, p.y - 60, 'PEW PEW!', { size: 74, color: TANGERINE, life: 1.1, delay: 0.32 });
+      sound.playVoice('PEW PEW!', true);
+      pulsePortrait('hyped', `x${marks.length}`);
+      updateHUD();
+    }
+  });
+}
+
 // ==================== MAIN UPDATE LOOP ====================
 function update(rawDt) {
   if (state.screen !== 'playing') return;
+
+  // Komiks panels and sound words run on real time; the world waits for them
+  const inScene = !!komiks.cine;
+  komiks.tick(rawDt);
+  if (inScene) {
+    state.camera.shake = 0;
+    state.camera.shakeX = state.camera.shakeY = 0;
+    return;
+  }
 
   // Hitstop freeze frame for juicy John Wick impacts!
   if (state.hitstop > 0) {
@@ -1178,6 +1366,8 @@ function update(rawDt) {
     state.bulletTime = false;
     p.focus = Math.min(p.maxFocus, p.focus + rawDt * 9.5);
   }
+
+  if (updateFinisher(p, rawDt)) return;
 
   sound.setBulletTime(state.bulletTime);
   el.fxOverlay.classList.toggle('bullet-time', state.bulletTime);
@@ -1319,6 +1509,7 @@ function update(rawDt) {
       if (Math.hypot(tg.x - e.x, tg.y - e.y) < e.radius + 12) {
         e.stunTimer = e.type === 'boss' ? 0.7 : 2.6; // Don Carlo shrugs it off
         damageEnemy(e, 38, true, 'BATO STUN!');
+        komiks.word(e.x, e.y - 20, pick(WORDS.metal), { size: 44, color: '#8ef6ff' });
         sound.playTakedown();
         spawnSparks(e.x, e.y, 0, 12, '#ff9a2e');
         remove = true;
@@ -1839,6 +2030,7 @@ function updateBullets(dt) {
         if (obs.hp <= 0) {
           obs.broken = true;
           sound.playGlassShatter();
+          komiks.word(obs.x + obs.w / 2, obs.y + obs.h / 2, pick(WORDS.glass), { size: 46, color: '#8ef6ff' });
           addCameraShake(6);
           for (let g = 0; g < 14; g++) {
             addDecal({
@@ -1874,6 +2066,7 @@ function updateBullets(dt) {
 
           if (b.isDart) {
             e.stuckDart = 0.85;
+            komiks.word(e.x, e.y - 14, pick(WORDS.dart), { size: 32, color: '#ff8a9a' });
             e.stunTimer = Math.max(e.stunTimer, 0.95);
             addBubble(p.x, p.y - 30, pick(TAGALOG_LINES.dartStick), true);
           }
@@ -1946,6 +2139,7 @@ function advanceWave() {
 
 function endGame(victory) {
   resetAllInputs();
+  komiks.reset();
   state.screen = 'end';
   state.victory = victory;
   sound.stopMusic();
@@ -1972,7 +2166,7 @@ function endGame(victory) {
   const cp = !victory && state.mode === 'story' ? state.checkpoint : null;
   el.retryLabel.textContent = cp && cp.stageIndex > 0 ? `🔥 ULITIN ANG STAGE ${cp.stageIndex + 1}` : '🔥 PUTOKAN ULIT!';
   el.btnFresh.classList.toggle('hidden', !(cp && cp.stageIndex > 0));
-  prepareShareCard(rank);
+  makeKomiksPage(rank);
 
   if (victory) {
     el.endEyebrow.classList.remove('hidden');
@@ -2009,6 +2203,53 @@ function endGame(victory) {
 // ==================== SHAREABLE SCORE CARD ====================
 // Built as soon as the run ends: phones only open the share sheet straight from a tap.
 let share = null;
+
+// Photograph the fight without its text on top, then put the frame back
+function snapMoments() {
+  const { bubbles, floatTexts } = state;
+  state.bubbles = [];
+  state.floatTexts = [];
+  renderGame(ctx, state, state.width, state.height);
+  moments.snap(canvas, state);
+  state.bubbles = bubbles;
+  state.floatTexts = floatTexts;
+  renderGame(ctx, state, state.width, state.height);
+}
+
+// The end screen is a komiks page of the run, and that page is also the picture to share
+async function makeKomiksPage(rank) {
+  const mine = share = newShare(rank);
+  el.endCard.classList.add('komiks');
+  el.endCard.classList.remove('done');
+  moments.ask('last', 1, [state.player]);
+  snapMoments();
+  const run = {
+    score: state.score, rank, kills: state.kills, combo: state.maxCombo, takedowns: state.takedowns, crits: state.crits,
+    victory: state.victory, headline: runHeadline()
+  };
+  el.endPage.setAttribute('aria-label', `Komiks ng laban mo. ${run.headline}. Score ${run.score.toLocaleString()}, rank ${rank}, naubos ${run.kills}, max combo ${run.combo}, gun-fu ${run.takedowns}, crits ${run.crits}.`);
+  try {
+    const page = await showPage(el.endPage, run, (i) => {
+      sound.komiks(i === 5 ? 'stamp' : 'thump', i);
+      if (i === 4) el.endCard.classList.add('done');
+    });
+    if (!page) return;
+    const blob = await new Promise(res => page.toBlob(res, 'image/jpeg', 0.92));
+    if (blob && share === mine) mine.file = new File([blob], 'pewpew-komiks.jpg', { type: 'image/jpeg' });
+  } catch (err) {
+    console.warn('Komiks page failed, using the plain card', err);
+    el.endCard.classList.remove('komiks');
+    prepareShareCard(rank);
+  }
+}
+
+function runHeadline() {
+  return state.victory ? 'HULING KABANATA: MAYNILA SAVED!'
+    : state.mode === 'endless' ? `SURVIVAL: WAVE ${state.endlessWave}`
+    : `KABANATA ${state.stage.id}: ${state.stage.name}`;
+}
+
+const newShare = (rank) => ({ file: null, url: null, text: `PEW PEW! ${state.score.toLocaleString()} puntos, RANK ${rank}. Kaya mo 'to? ${GAME_URL}` });
 
 async function prepareShareCard(rank) {
   const mine = share = { file: null, url: null, text: `PEW PEW! ${state.score.toLocaleString()} puntos, RANK ${rank}. Kaya mo 'to? ${GAME_URL}` };
@@ -2122,15 +2363,17 @@ function renderWeaponSlots() {
 }
 
 function sayLine(speaker, text, isEnemy = false, alsoBubble = false) {
+  if (state.quiet && !isEnemy) return;
+  if (alsoBubble && speaker === 'INDAUN' && state.player) { // his bubble says it; no need for the banner too
+    addBubble(state.player.x, state.player.y - 30, text, true);
+    return;
+  }
   el.commsSpeaker.textContent = speaker;
   el.commsLine.textContent = `"${text}"`;
   el.commsBanner.classList.toggle('enemy', isEnemy);
   el.commsBanner.classList.remove('hidden');
   state.commsTimer = 3.2;
   if (speaker === 'INDAUN') sound.playVoice(text);
-  if (alsoBubble && state.player) {
-    addBubble(state.player.x, state.player.y - 30, text, true);
-  }
 }
 
 function showCenterBanner(sub, main, quote, duration = 2.2) {
@@ -2195,6 +2438,7 @@ function addFloatText(x, y, text, color, big = false) {
 }
 
 function addBubble(x, y, text, isPlayer = false) {
+  if (state.quiet) return;
   if (isPlayer) {
     // Keep only one player bubble at a time so it stays ultra-readable!
     state.bubbles = state.bubbles.filter(b => !b.followPlayer);
@@ -2550,6 +2794,7 @@ function resumeGame() {
 function backToMenu() {
   saveHighScore();
   resetAllInputs();
+  komiks.reset();
   state.screen = 'title';
   sound.stopMusic();
   refreshContinueButton();
@@ -2597,6 +2842,7 @@ el.btnFresh.addEventListener('click', () => startGame('story'));
 el.btnStagePause.addEventListener('click', () => startGame('story', state.checkpoint));
 el.btnContinue.addEventListener('click', () => startGame('story', loadSavedCheckpoint()));
 document.getElementById('btn-share').addEventListener('click', shareScore);
+window.addEventListener('pointerdown', () => { if (komiks.cine && komiks.cine.kind === 'boss' && state.screen === 'playing') komiks.skip(); });
 document.getElementById('btn-share-link').addEventListener('click', copyShareLink);
 document.getElementById('btn-share-close').addEventListener('click', () => el.screenShare.classList.add('hidden'));
 refreshContinueButton();
@@ -2620,6 +2866,8 @@ function loop(ts) {
   }
   if (state.stage && state.player) {
     renderGame(ctx, state, state.width, state.height);
+    if (moments.want.length) snapMoments();
+    komiks.draw(state, state.width, state.height);
   }
   requestAnimationFrame(loop);
 }
